@@ -2,7 +2,7 @@
 import { levelOf } from './economy.js';
 import { nice } from './hud.js';
 const $ = (id) => document.getElementById(id);
-const progress = (s) => `razina ${levelOf(s.xp)}, $${nice(s.money)}`;
+const progress = (s) => `razina ${levelOf(s.xp)}, ${nice(s.money)} €`;
 
 /** Asks for a save file and stores it. Resolves to the account name, or '' when the player backs out. */
 function importFile(accounts) {
@@ -22,7 +22,8 @@ function importFile(accounts) {
 
 /** Resolves once someone signed in or chose to play as a guest. */
 export function signIn(accounts) {
-  if (accounts.current !== null) return Promise.resolve();
+  if (accounts.cloud.on) { $('loginNote').textContent = 'Račun vrijedi na svakom računalu i mobitelu. Nemoj koristiti lozinku koju imaš drugdje. Zaboravljena se ne može vratiti.'; $('loginImport').hidden = true; }
+  if (accounts.current !== null) return accounts.refresh();
   return new Promise((done) => {
     const say = (text, bad) => { $('loginStatus').textContent = text; $('loginStatus').className = bad ? 'bad' : ''; };
     const names = accounts.names();
@@ -46,12 +47,13 @@ export function signIn(accounts) {
   });
 }
 
-export function accountPanel(accounts, name, save) {
+/** send(): sends what is not in the sheet yet */
+export function accountPanel(accounts, name, save, send = async () => {}) {
   const say = (text, bad) => { $('accountStatus').textContent = text; $('accountStatus').className = bad ? 'bad' : ''; };
-  const leave = () => { save(); accounts.leaving = true; accounts.logout(); location.reload(); };
+  const leave = async () => { save(); $('logout').disabled = true; await Promise.race([send(), new Promise((r) => setTimeout(r, 5000))]); accounts.leaving = true; accounts.logout(); location.reload(); };
   $('accountToggle').textContent = name ? 'Račun: ' + name : 'Gost';
   $('exportSave').hidden = !name; $('logout').textContent = name ? 'Odjava' : 'Prijava ili novi račun';
-  $('accountInfo').textContent = name ? 'Igra se sprema sama, u ovom pregledniku. Za drugo računalo izvezi datoteku i ondje je uvezi. Datoteku čuvaj za sebe.' : 'Igraš kao gost. Kad otvoriš novi račun, sav napredak prelazi u njega.';
+  $('accountInfo').textContent = name && accounts.linked(name) ? 'Igra se sprema sama i čeka te na svakom računalu i mobitelu. Prijavi se istim imenom i lozinkom.' : name ? 'Igra se sprema sama, u ovom pregledniku. Za drugo računalo izvezi datoteku i ondje je uvezi. Datoteku čuvaj za sebe.' : 'Igraš kao gost. Kad otvoriš novi račun, sav napredak prelazi u njega.';
   $('exportSave').addEventListener('click', () => {
     save();
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([accounts.export(name)], { type: 'application/json' })); a.download = `ski-game-${name.replace(/[^\p{L}\p{N}-]+/gu, '-')}.json`;

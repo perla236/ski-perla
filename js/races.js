@@ -56,6 +56,8 @@ export class Race {
   get total() { return this.time + this.missed * PENALTY; }
   get gate() { return this.course.gates[this.next]; }
 
+  /** A gate was passed on the wrong side. True when the race goes on anyway. */
+  miss() { this.missed++; return true; }
   step(dt, p) {
     if (!this.started || this.done) return;
     this.time += dt;
@@ -63,7 +65,7 @@ export class Race {
       const dx = p.pos.x - g.x, dz = p.pos.z - g.z, s = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw);
       if (s < 0) return;
       const hit = Math.abs(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw)) <= g.half;
-      if (!hit) this.missed++;
+      if (!hit && !this.miss(g)) return;
       this.next++;
       this.events.push({ type: hit ? 'gate' : 'miss', gate: this.next });
     }
@@ -72,7 +74,7 @@ export class Race {
 }
 
 const PINK = 0xff2e88, CYAN = 0x19e0ff, GOLD = 0xffc531;
-function neonGate() {
+export function neonGate() {
   const g = new THREE.Group(), glow = new THREE.MeshBasicMaterial({ color: PINK }), sheet = new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
   const posts = [-1, 1].map(() => new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 7, 8), glow));
   const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 0.3), glow), veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 5), sheet);
@@ -87,15 +89,19 @@ function neonGate() {
 }
 
 export class RaceView {
-  constructor(scene) {
+  constructor(scene, list = courses) {
     this.gates = [neonGate(), neonGate(), neonGate()]; scene.add(...this.gates.map((g) => g.g));
     const ring = new THREE.CylinderGeometry(2.4, 2.4, 1.6, 24, 1, true), mat = new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
-    this.markers = courses.map((c) => {
-      const m = new THREE.Mesh(ring, mat), y = getTerrainHeight(c.marker.x, c.marker.z), label = new Label(scene);
+    const wide = mat.clone(); wide.color.setHex(GOLD);
+    this.markers = list.map((c) => {
+      const m = new THREE.Mesh(ring, c.mass ? wide : mat), y = getTerrainHeight(c.marker.x, c.marker.z), label = new Label(scene);
       m.position.set(c.marker.x, y + 0.4, c.marker.z); scene.add(m); label.set(c.name);
       return { m, label, c, y };
     });
-    this.time = 0;
+    this.time = 0; this.sign = new Label(scene);
+    // Arrows over the way into a shortcut.
+    const arrow = new THREE.ShapeGeometry(new THREE.Shape([[0, -1.5], [1.5, 0.1], [0.55, 0.1], [0.55, 1.5], [-0.55, 1.5], [-0.55, 0.1], [-1.5, 0.1]].map(([x, y]) => new THREE.Vector2(x, y))));
+    this.cuts = [0, 1].map(() => { const m = new THREE.Mesh(arrow, new THREE.MeshBasicMaterial({ color: CYAN, side: THREE.DoubleSide })), label = new Label(scene); m.visible = false; scene.add(m); return { m, label }; });
   }
   update(dt, race, cam) {
     this.time += dt;
@@ -104,6 +110,13 @@ export class RaceView {
       m.visible = !race && d < 500; m.scale.setScalar(1 + Math.sin(this.time * 3) * 0.06);
       if (m.visible && d < 160) label.at(c.marker.x, y + 2.4, c.marker.z, cam, 1.4); else label.hide();
     }
+    const next = race && !race.done && race.course.mass && race.gate, was = next && race.gear;
+    if (next && (next.last || next.gear !== was)) { this.sign.set(next.last ? 'CILJ' : { ski: 'SKIJE', board: 'SNOWBOARD', foot: 'TRČANJE', sled: 'SANJKE' }[next.gear]); this.sign.at(next.x, getTerrainHeight(next.x, next.z) + 6.2, next.z, cam, 1.6); } else this.sign.hide();
+    this.cuts.forEach(({ m, label }, i) => {
+      const c = next && race.course.cuts[i], q = c && c.points[2]; m.visible = !!c && Math.hypot(q.x - cam.x, q.z - cam.z) < 420;
+      if (!m.visible) { label.hide(); return; }
+      const y = getTerrainHeight(q.x, q.z), a = c.points[0]; m.position.set(q.x, y + 4.6 + Math.sin(this.time * 5) * 0.3, q.z); m.rotation.y = Math.atan2(q.x - a.x, q.z - a.z); label.set('PREČAC'); label.at(q.x, y + 6.3, q.z, cam, 1.3);
+    });
     this.gates.forEach((g, i) => {
       const gate = race && !race.done && race.course.gates[race.next + i];
       if (gate) g.set(gate, gate.last ? GOLD : i ? CYAN : PINK, i > 0); else g.g.visible = false;

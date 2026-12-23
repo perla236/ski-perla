@@ -1,4 +1,5 @@
-// Procedural sound: filtered noise for wind and edges, short bursts for impacts.
+// Procedural sound: filtered noise for wind, short bursts for impacts. Skis on snow are in snowsound.js.
+import { SkiSnowAudio } from './snowsound.js';
 export class Sound {
   constructor() { this.muted = false; this.volume = 1; this.music = 1; }
   /** Loudness from the settings, 0..1 each. */
@@ -14,29 +15,28 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : 0.6; this.master.connect(ctx.destination);
     this.effects = ctx.createGain(); this.effects.gain.value = this.volume; this.effects.connect(this.master); this.radio = ctx.createGain(); this.radio.gain.value = this.music; this.radio.connect(this.master);
-    this.wind = this.loop('lowpass', 300); this.glide = this.loop('bandpass', 900); this.carve = this.loop('highpass', 2600);
+    this.wind = this.loop('lowpass', 300); this.snow = new SkiSnowAudio((...a) => this.loop(...a));
   }
 
   /** The phone went into the pocket, or came back out. */
   rest(on) { if (this.ctx) (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); }
 
-  loop(type, freq) {
+  loop(type, freq, q = 1) {
     const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = 0;
+    s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
     s.connect(f).connect(g).connect(this.effects); s.start(0, Math.random());
     return { f, g };
   }
 
   toggle() { this.muted = !this.muted; if (this.ctx) this.master.gain.value = this.muted ? 0 : 0.6; return this.muted; }
 
-  /** storm: 0..1, wind of a snowfall */
-  update(p, storm = 0) {
+  land(p, hard) { if (this.ctx) this.snow.land(p, hard, (...a) => this.hit(...a)); }
+  /** air: 0..1, wind over the mountain */
+  update(p, air = 0) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, v = Math.min(1, p.speed / 38), ground = p.mode === 'ground';
-    this.wind.g.gain.setTargetAtTime(0.05 + storm * 0.16 + v * v * 0.75, t, 0.12); this.wind.f.frequency.setTargetAtTime(220 + v * 1100, t, 0.12);
-    this.glide.g.gain.setTargetAtTime(ground ? v * 0.16 : 0, t, 0.04);
-    const edge = Math.min(1, Math.abs(p.yawRate) * p.speed / 24) * 0.12 + Math.min(1, p.skid / 4) * 0.2 + (p.braking ? 0.2 : 0);
-    this.carve.g.gain.setTargetAtTime(ground ? edge * Math.min(1, p.speed / 8) : 0, t, 0.05);
+    const t = this.ctx.currentTime, v = Math.min(1, p.speed / 38);
+    this.wind.g.gain.setTargetAtTime((p.inside ? 0.015 : 0.03 + air * 0.24) + v * v * 0.75, t, 0.12); this.wind.f.frequency.setTargetAtTime(p.inside ? 130 : 200 + air * 260 + v * 1000, t, 0.12);
+    this.snow.update(p, t, (...a) => this.hit(...a));
   }
 
   /** The loudest engine around: kind, power 0..1, volume 0..1. Null is silence. */
@@ -56,11 +56,11 @@ export class Sound {
     set(m.beat.frequency, 4 + p * 8); set(m.depth.gain, sled ? 0 : v * p * 0.42); set(m.chop.gain, sled ? 0 : v * p * 0.42);
   }
 
-  hit(strength, freq = 160) {
+  hit(strength, freq = 160, long = 0.35) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    s.buffer = this.noise; f.type = 'lowpass'; f.frequency.setValueAtTime(freq * 6, t); f.frequency.exponentialRampToValueAtTime(freq, t + 0.25);
-    g.gain.setValueAtTime(Math.min(1.4, strength), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    s.connect(f).connect(g).connect(this.effects); s.start(t, Math.random()); s.stop(t + 0.4);
+    s.buffer = this.noise; f.type = 'lowpass'; f.frequency.setValueAtTime(freq * 6, t); f.frequency.exponentialRampToValueAtTime(freq, t + long * 0.7);
+    g.gain.setValueAtTime(Math.min(1.4, strength), t); g.gain.exponentialRampToValueAtTime(0.001, t + long);
+    s.connect(f).connect(g).connect(this.effects); s.start(t, Math.random()); s.stop(t + long + 0.05);
   }
 }

@@ -1,8 +1,9 @@
 // The window for shops, huts and the bag. Prices and rules are in economy.js.
-import { BARE, CAP, CATALOG, FOOD, MENUS, SLOTS, STATS, byId, bonuses, buy, levelOf, xpFor } from './economy.js';
+import { BARE, CAP, CATALOG, FOOD, SLOTS, STATS, byId, bonuses, buy, levelOf, menuOf, xpFor } from './economy.js';
 import { RARITY } from './catalog.js';
 import { dishPicture, gearPicture } from './pictures.js';
 import { nice } from './hud.js';
+import { ENOUGH, stageOf } from './drink.js';
 const $ = (id) => document.getElementById(id), hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, act, cls = '') => { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', act); return b; };
@@ -46,7 +47,7 @@ export class Panel {
 
   draw() {
     const { profile } = this.ctx, rows = $('panelRows'), top = rows.scrollTop, food = this.kind === 'food', level = levelOf(profile.xp);
-    $('panelMoney').textContent = '$' + nice(profile.money); $('panelLevel').textContent = `razina ${level}`;
+    $('panelMoney').textContent = nice(profile.money) + ' €'; $('panelLevel').textContent = `razina ${level}`;
     rows.replaceChildren(); $('panelTabs').replaceChildren(); $('panelFoot').replaceChildren(); $('panelSets').replaceChildren();
     if (food) this.food(rows);
     else {
@@ -63,17 +64,17 @@ export class Panel {
   /** Every piece as a card with its picture; a click tries it on. */
   cards(rows, level) {
     const { profile } = this.ctx, slot = this.tab, bag = this.kind === 'bag', now = profile.gear[slot];
-    const list = bag ? ['own', ...(BARE.includes(slot) ? ['none'] : []), ...CATALOG.filter((i) => i.slot === slot && profile.owned.includes(i.id)).map((i) => i.id)] : CATALOG.filter((i) => i.slot === slot).map((i) => i.id);
+    const list = bag ? ['own', ...(BARE.includes(slot) ? ['none'] : []), ...CATALOG.filter((i) => i.slot === slot && profile.owned.includes(i.id)).map((i) => i.id)] : CATALOG.filter((i) => i.slot === slot && (!i.prize || profile.owned.includes(i.id))).map((i) => i.id);
     for (const id of list) {
       const it = byId[id], mine = !it || profile.owned.includes(id), card = button('', () => this.choose(id), 'card');
       card.style.setProperty('--rare', it ? RARITY[it.rarity].color : '#6f7896'); card.setAttribute('aria-pressed', String((this.pick || now) === id));
       card.append(id === 'none' ? el('span', 'bez', 'shot none') : gearPicture(profile, slot, id));
       card.append(el('small', it ? it.brand : id === 'none' ? '' : 'Tvoje'), el('b', it ? it.model : id === 'none' ? 'Ništa' : 'Početno'));
-      card.append(el('em', now === id ? 'na tebi' : bag ? '' : mine ? 'imaš' : level < it.level ? `razina ${it.level}` : '$' + nice(it.price), now === id ? 'on' : mine ? 'have' : level < it.level || profile.money < it.price ? 'no' : ''));
+      card.append(el('em', now === id ? 'na tebi' : bag ? '' : mine ? 'imaš' : level < it.level ? `razina ${it.level}` : nice(it.price) + ' €', now === id ? 'on' : mine ? 'have' : level < it.level || profile.money < it.price ? 'no' : ''));
       card.addEventListener('dblclick', () => { if (mine) this.equip(id); });
       rows.append(card);
     }
-    if (bag && list.length < 3) rows.append(el('p', 'Još opreme kupiš u dućanu: krug s oznakom $ na radaru.', 'empty'));
+    if (bag && list.length < 3) rows.append(el('p', 'Još opreme kupiš u dućanu: krug s oznakom € na radaru.', 'empty'));
   }
   choose(id) {
     this.pick = id; const { slot } = byId[id] || { slot: this.tab };
@@ -97,13 +98,13 @@ export class Panel {
       });
       info.append(paints);
     }
-    const act = mine ? button(now === id ? 'Na tebi' : id === 'none' ? 'Skini' : 'Obuci', () => this.equip(id), 'go') : button(level < it.level ? `Od razine ${it.level}` : `Kupi $${nice(it.price)}`, () => {
+    const act = mine ? button(now === id ? 'Na tebi' : id === 'none' ? 'Skini' : 'Obuci', () => this.equip(id), 'go') : button(level < it.level ? `Od razine ${it.level}` : `Kupi ${nice(it.price)} €`, () => {
       const paint = profile.paint[id] || 0, wrong = buy(profile, id);
       if (wrong) { this.note(wrong); return; }
       profile.paint[id] = paint; this.pick = null; this.note(`Kupljeno i obučeno: ${it.name}`); this.ctx.ride(slot); this.ctx.dress(); this.ctx.save(); this.ctx.sound(); this.draw();
     }, 'go');
     act.disabled = mine ? now === id : level < it.level || profile.money < it.price;
-    if (!mine && level >= it.level && profile.money < it.price) act.textContent = `Fali $${nice(it.price - profile.money)}`;
+    if (!mine && level >= it.level && profile.money < it.price) act.textContent = `Fali ${nice(it.price - profile.money)} €`;
     const buyBox = el('div', '', 'act'); buyBox.append(act);
     // Totals with the picked piece on, compared to what is worn now.
     const style = ['ski', 'board'].includes(slot) ? slot : profile.style, was = bonuses(profile, style, body.bonus?.stats), will = bonuses(profile, style, body.bonus?.stats, { ...profile.gear, [slot]: id }), bars = el('div', '', 'bars');
@@ -128,17 +129,19 @@ export class Panel {
 
   food(rows) {
     const { profile, body } = this.ctx, have = `Zdravlje ${Math.ceil(body.hp)} / ${body.max.hp} · stamina ${Math.ceil(body.stamina)} / ${body.max.stamina}`;
-    for (const id of MENUS[this.stop.name] || MENUS.hut) {
+    for (const id of menuOf(this.stop.name, this.ctx.area(this.stop))) {
       const d = FOOD[id], card = button('', () => {
         if (profile.money < d.price) { this.note('Nemaš dovoljno novca.'); return; }
-        profile.money -= d.price; body.eat(d); this.ctx.sound(); this.ctx.ate(d); this.hide();
+        if (d.alc && body.drunk > ENOUGH) { this.note('Konobar: dosta ti je za danas. Uzmi mlijeko.'); return; }
+        const was = body.drunk; profile.money -= d.price; body.eat(d); this.ctx.sound(); this.ctx.ate(d, was); this.hide();
       }, 'card dish');
       card.disabled = profile.money < d.price; card.style.setProperty('--rare', '#ff9d2e');
       card.append(dishPicture(id), el('b', d.name), el('small', [d.hp && `zdravlje +${d.hp}`, d.stamina && `stamina +${d.stamina}`].filter(Boolean).join(' · ')));
       if (d.bonus) card.append(el('small', d.bonus.text, 'bonus'));
-      card.append(el('em', '$' + d.price, card.disabled ? 'no' : '')); rows.append(card);
+      if (d.alc) card.append(el('small', d.alc > 24 ? 'žestoko' : 'alkohol', 'alc')); else if (d.cure === true) card.append(el('small', 'odmah trijezni', 'bonus')); else if (d.cure >= 15) card.append(el('small', 'malo trijezni', 'bonus'));
+      card.append(el('em', d.price + ' €', card.disabled ? 'no' : '')); rows.append(card);
     }
-    this.note(have + (body.bonus ? ' · novi bonus zamjenjuje stari' : ''));
+    this.note(have + (body.drunk ? ' · ' + stageOf(body.drunk).toLowerCase() : '') + (body.bonus ? ' · novi bonus zamjenjuje stari' : ''));
   }
 }
 export const progress = (profile) => { const l = levelOf(profile.xp), a = xpFor(l), b = xpFor(l + 1); return { level: l, part: (profile.xp - a) / (b - a), left: b - profile.xp }; };

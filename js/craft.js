@@ -15,7 +15,7 @@ export const CODES = ['', 'sled', 'heli', 'taxi'];
 /** Hips of everyone aboard, from the middle of the vehicle: x left, y up, z ahead. The first is the driver. */
 export const SEATS = {
   sled: [[0, 0.82, -0.12], [0, 0.94, -0.72]],
-  heli: [[0.42, 1.12, 1.05], [-0.42, 1.12, 1.05], [0.42, 1.12, -0.1], [-0.42, 1.12, -0.1]],
+  heli: [[0.42, 1.18, 1.02], [-0.42, 1.18, 1.02], [0.42, 1.18, -0.2], [-0.42, 1.18, -0.2]],
 };
 SEATS.taxi = SEATS.heli;
 /** Seat of whoever the vehicle belongs to; the taxi has a pilot of its own. */
@@ -23,7 +23,7 @@ export const hostSeat = (kind) => (kind === 'taxi' ? 2 : 0);
 /** Seat of the n-th guest (from 0), or -1 when full. */
 export const guestSeat = (kind, n) => (kind === 'taxi' ? [3, 1] : kind === 'sled' ? [1] : [1, 2, 3])[n] ?? -1;
 /** What is left of the rent comes back. */
-export const refund = (r) => (r ? Math.max(0, Math.floor((r.left / KINDS[r.kind].time) * KINDS[r.kind].price)) : 0);
+export const refund = (r) => (r && !r.duty ? Math.max(0, Math.floor((r.left / KINDS[r.kind].time) * KINDS[r.kind].price)) : 0);
 
 const G = 13, n = new Vector3(), n2 = new Vector3(), f = new Vector3(), s = new Vector3(), Y = new Vector3(0, 1, 0);
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);

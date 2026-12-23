@@ -3,7 +3,7 @@ export const PHYS = {
   gravity: 11,
   stick: 5,            // extra m/s² that keeps you glued over small crests
   drag: 0.0046, tuckDrag: 0.0022,
-  friction: 0.035, powderFriction: 0.07,
+  friction: 0.035,
   brake: 8,
   pushAccel: 4, pushMax: 6.5,
   chargeTime: 0.5,
@@ -26,6 +26,10 @@ export const TUNE_DEFS = [
   ['gravity', 'Gravitacija', 0.6, 1.4],
   ['spin', 'Brzina rotacije', 0.6, 1.6],
   ['camera', 'Udaljenost kamere', 0.6, 1.8],
+  ['powder', 'Dubina pudera', 0, 2],
+  ['trail', 'Dubina tragova', 0, 2],
+  ['spray', 'Snježni sprej', 0, 2],
+  ['fill', 'Zatrpavanje tragova', 0, 5],
 ];
 export const TUNE = Object.fromEntries(TUNE_DEFS.map(([k]) => [k, 1]));
 

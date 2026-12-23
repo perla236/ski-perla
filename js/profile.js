@@ -1,5 +1,6 @@
 import { START_MONEY, cleanGear, cleanSets } from './economy.js';
 import { SHADES } from './catalog.js';
+import { cleanCareer } from './career.js';
 import { ARTS, BRANDS } from './brands.js';
 
 // Who the player is: nickname and looks. Also the wardrobe the crowd picks from.
@@ -13,13 +14,14 @@ const BOOTS = [0xe9edf5, 0x2b2b33, 0xd8202f, 0xffd21f, 0x19b5e8, 0xff7a1a, 0x7ac
 export const TABS = { body: 'Tijelo', face: 'Lice i kosa', head: 'Glava', wear: 'Odjeća', gear: 'Oprema' };
 /** Everything the editor offers, in display order. free: any colour will do, not only the listed ones. */
 export const OPTIONS = [
+  { tab: 'body', key: 'sex', label: 'Lik', choices: { man: 'Muški', woman: 'Ženski' } },
   { tab: 'body', key: 'build', label: 'Građa', choices: { slim: 'Mršava', normal: 'Srednja', strong: 'Jaka', big: 'Krupna' } },
   { tab: 'body', key: 'figure', label: 'Kroj tijela', choices: { straight: 'Ravan', waist: 'Uži struk' } },
   { tab: 'body', key: 'skin', label: 'Koža', colors: SKIN },
   { tab: 'face', key: 'eyes', label: 'Oči', colors: EYES },
   { tab: 'face', key: 'mouth', label: 'Izraz', choices: { smile: 'Osmijeh', grin: 'Cerenje', grim: 'Ozbiljan', tongue: 'Jezik van' } },
   { tab: 'face', key: 'paint', label: 'Na licu', choices: { none: 'Ništa', freckles: 'Pjegice', zinc: 'Krema', tan: 'Trag naočala', stripes: 'Ratne boje' } },
-  { tab: 'face', key: 'hair', label: 'Frizura', choices: { short: 'Kratka', side: 'Šiške', long: 'Duga', pony: 'Rep', bun: 'Punđa', braids: 'Pletenice', curly: 'Kovrče', dreads: 'Dredovi', afro: 'Afro', mohawk: 'Čiroki', bald: 'Ćelav' } },
+  { tab: 'face', key: 'hair', label: 'Frizura', choices: { short: 'Kratka', side: 'Šiške', long: 'Duga', waves: 'Valovita', bob: 'Bob', pony: 'Rep', twin: 'Dva repa', bun: 'Punđa', plait: 'Pletenica', braids: 'Pletenice', curly: 'Kovrče', dreads: 'Dredovi', afro: 'Afro', mohawk: 'Čiroki', bald: 'Ćelav' } },
   { tab: 'face', key: 'hairColor', label: 'Boja kose', colors: HAIR, free: true },
   { tab: 'face', key: 'beard', label: 'Brada', choices: { none: 'Bez', stubble: 'Neobrijan', mustache: 'Brkovi', goatee: 'Bradica', full: 'Puna', long: 'Duga' } },
   { tab: 'head', key: 'head', label: 'Na glavi', choices: { helmet: 'Kaciga', visor: 'S vizirom', ears: 'S ušima', beanie: 'Kapa', cap: 'Šilterica', headband: 'Traka', hair: 'Ništa' } },
@@ -47,7 +49,7 @@ export const OPTIONS = [
 ];
 const TAGS = ['tagGear', 'tagJacket', 'tagLid', 'tagGoggles', 'tagPants', 'tagPack'];
 export const DEFAULT_LOOK = {
-  build: 'normal', figure: 'straight', skin: SKIN[2], eyes: EYES[0], mouth: 'smile', paint: 'none', hair: 'short', hairColor: HAIR[2], beard: 'none',
+  sex: 'man', build: 'normal', figure: 'straight', skin: SKIN[2], eyes: EYES[0], mouth: 'smile', paint: 'none', hair: 'short', hairColor: HAIR[2], beard: 'none',
   head: 'helmet', lid: 0xf4f4f4, lid2: 0xd8202f, glasses: 'goggles', goggles: LENS[0], neck: 'none', scarf: 0x19b5e8,
   jacket: 0xd8202f, accent: 0xffd21f, pattern: 'band', cut: 'normal', hood: 'down', pants: PANTS[0], pantsStyle: 'plain', gloves: 0x191b24, boots: 0xe9edf5, pack: 'none', packColor: 0x20242e,
   gear: 0xffd21f, gear2: 0xd8202f, gearArt: 'stripe', poles: 0x9aa4b5,
@@ -55,9 +57,15 @@ export const DEFAULT_LOOK = {
 
 const listed = (o) => (o.colors ? [...o.colors, ...(o.none ? [null] : [])] : Object.keys(o.choices));
 const fits = (o, v) => listed(o).includes(v) || (o.free && Number.isInteger(v) && v >= 0 && v <= 0xffffff);
+const HERS = ['long', 'waves', 'bob', 'pony', 'twin', 'bun', 'plait', 'braids', 'curly', 'afro', 'side', 'dreads', 'long', 'waves', 'pony'];
+const HIS = ['short', 'side', 'long', 'pony', 'bun', 'curly', 'dreads', 'afro', 'mohawk', 'bald', 'short', 'short'];
 export function randomLook(rnd = Math.random) {
   const look = {}, often = (key, value, chance) => { if (rnd() < chance) look[key] = value; };
-  for (const o of OPTIONS) { const list = listed(o); look[o.key] = list[Math.floor(rnd() * list.length)]; }
+  for (const o of OPTIONS) {
+    if (o.key === 'sex') continue; // comes with the figure, so seeded crowds keep their dice
+    const list = o.key === 'hair' ? (look.sex === 'woman' ? HERS : HIS) : listed(o); look[o.key] = list[Math.floor(rnd() * list.length)];
+    if (o.key === 'figure') look.sex = look.figure === 'waist' ? 'woman' : 'man';
+  }
   // Mostly ordinary people, now and then someone wild.
   if (rnd() < 0.7) look.head = rnd() < 0.55 ? 'helmet' : rnd() < 0.5 ? 'visor' : 'beanie';
   if (HAIR.indexOf(look.hairColor) > 7) often('hairColor', HAIR[Math.floor(rnd() * 5)], 0.7);
@@ -85,7 +93,8 @@ export function cleanProfile(saved) {
     style: saved.style === 'board' ? 'board' : 'ski', look: cleanLook(saved.look),
     money: Math.round(num(saved.money, START_MONEY, 1e7)), xp: Math.round(num(saved.xp, 0, 1e7)), ...gear, sets: cleanSets(saved.sets, gear.owned),
     hp: Math.max(1, num(saved.hp, 100, 130)), stamina: num(saved.stamina, 100, 130),
-    stats: Object.fromEntries(['combos', 'races', 'medals', 'falls', 'meals'].map((s) => [s, Math.round(num(saved.stats?.[s], 0, 1e7))])),
+    stats: Object.fromEntries(['combos', 'races', 'medals', 'falls', 'meals', 'rescues'].map((s) => [s, Math.round(num(saved.stats?.[s], 0, 1e7))])),
+    career: cleanCareer(saved.career),
     radio: [0, 1, 2, 3].includes(saved.radio) ? saved.radio : -1,
     pos: Array.isArray(saved.pos) && saved.pos.length === 2 && saved.pos.every(Number.isFinite) ? saved.pos : null,
   };

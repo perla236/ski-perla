@@ -3,15 +3,16 @@ import * as THREE from '../vendor/three.module.js';
 import { getTerrainHeight, mulberry32, clamp } from './world.js';
 import { floods, lamps } from './places.js';
 import { lifts } from './lifts.js';
-import { hourAt, skyAt, weatherAt } from './sky.js';
-import { addCullable } from './scenery.js';
+import { hourAt, mix, skyAt, weatherAt } from './sky.js';
+import { addCullable, view } from './scenery.js';
+import { U } from './surfaces.js';
 
 const FLAKES = 1500, BOX = 36, MOON = new THREE.Vector3(-0.45, 0.75, -0.5).normalize(), CELL = 200;
 const set = (color, [r, g, b]) => color.setRGB(r, g, b, THREE.SRGBColorSpace);
 function dot(inner) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 1, 32, 32, 32);
-  grad.addColorStop(0, '#fff'); grad.addColorStop(inner, 'rgba(255,255,255,.8)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  grad.addColorStop(0, '#fff'); if (inner < 0.5) { grad.addColorStop(inner, 'rgba(255,255,255,.6)'); grad.addColorStop(0.3, 'rgba(255,255,255,.2)'); grad.addColorStop(0.6, 'rgba(255,255,255,.04)'); } else grad.addColorStop(inner, 'rgba(255,255,255,.8)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
@@ -20,12 +21,12 @@ const cloud = (list) => new THREE.BufferGeometry().setAttribute('position', new 
 export class Atmosphere {
   constructor(scene, scenery) {
     Object.assign(this, { scene, scenery }); this.shift = 0; this.forced = null; this.wait = 0; this.wind = new THREE.Vector3();
-    const soft = dot(0.12), disc = dot(0.75), rnd = mulberry32(41);
+    this.mirrors = true; const soft = dot(0.12), disc = dot(0.75), rnd = mulberry32(41);
     const sprite = (map, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false, transparent: true, depthWrite: false })); s.scale.setScalar(size); s.renderOrder = 3; scene.add(s); return s; };
     this.sun = sprite(disc, 300); this.halo = sprite(soft, 1500); this.halo.material.blending = THREE.AdditiveBlending; this.moon = sprite(disc, 210);
     const stars = [];
     for (let i = 0; i < 500; i++) { const a = rnd() * Math.PI * 2, y = 0.08 + rnd() * 0.9, r = Math.sqrt(1 - Math.min(1, y * y)); stars.push(Math.cos(a) * r * 3500, y * 3500, Math.sin(a) * r * 3500); }
-    this.stars = new THREE.Points(cloud(stars), new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false }));
+    this.stars = new THREE.Points(cloud(stars), new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false }));
     this.stars.renderOrder = 3; this.stars.frustumCulled = false;
     this.flakes = new Float32Array(FLAKES * 3); this.home = Float32Array.from({ length: FLAKES * 3 }, () => rnd() * BOX);
     this.snow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(this.flakes, 3)), new THREE.PointsMaterial({ map: soft, size: 0.23, transparent: true, depthWrite: false }));
@@ -72,6 +73,8 @@ export class Atmosphere {
       this.wait = 0.2; this.hour = this.pose ?? hourAt(now); this.weather = weatherAt(now, this.pose == null ? this.forced : 'sun');
       this.paint(this.state = skyAt(this.hour, this.weather), effects); this.pickLamp(at);
     }
+    const sunny = this.state.sunLight > 0 ? clamp((this.hour - 11) / 3, 0, 1) * clamp((17 - this.hour) / 2, 0, 1) * (1 - this.state.cloud) : 0; effects?.weather(dt, now, this.weather.snow, sunny); this.air = effects?.wind;
+    U.uTime.value = now % 7200; this.reflect(now);
     const s = this.state, { sun, stars, halo, moon, near } = this, dir = this.scenery.lightDir;
     sun.position.copy(cam).addScaledVector(this.sunDir, 3400); halo.position.copy(sun.position); moon.position.copy(cam).addScaledVector(MOON, 3400); stars.position.copy(cam);
     dir.copy(s.sunLight > 0 ? this.lightDir : MOON).multiplyScalar(150);
@@ -84,17 +87,17 @@ export class Atmosphere {
 
   paint(s, effects) {
     const { scene, scenery } = this, { sun, hemi, sky, peaks } = scenery;
-    set(scene.fog.color, s.horizon); scene.background.copy(scene.fog.color); scene.fog.density = s.density;
-    set(hemi.color, s.above); set(hemi.groundColor, s.above.map((v) => v * 0.9)); hemi.intensity = s.aboveLight;
+    set(scene.fog.color, s.horizon); scene.background.copy(scene.fog.color); scene.fog.density = s.density - 0.0013 * (1 - 1 / view.reach); U.uHaze.value.copy(scene.fog.color); U.uNight.value = s.night; U.uSunLight.value = s.sunLight > 0 ? s.sunLight / 2.3 : s.moonLight * 0.5;
+    set(hemi.color, s.above); set(hemi.groundColor, s.above.map((v) => v * 0.9)); hemi.intensity = s.aboveLight * (0.68 + 0.32 * Math.max(s.cloud, s.night)); // clear air: dark blue shadows, strong sun
     this.sunDir = (this.sunDir || new THREE.Vector3()).set(...s.sunDir).normalize();
     // Light never comes in flatter than this, or shadows would run across the whole slope.
     this.lightDir = (this.lightDir || new THREE.Vector3()).copy(this.sunDir); this.lightDir.y = Math.max(0.3, this.lightDir.y); this.lightDir.normalize();
-    if (s.sunLight > 0) { set(sun.color, s.sunColor); sun.intensity = s.sunLight; } else { sun.color.setHex(0x9db8ff); sun.intensity = s.moonLight; }
+    if (s.sunLight > 0) { set(sun.color, mix(s.sunColor, [1, 1, 1], 0.3)); sun.intensity = s.sunLight * 1.38; } else { sun.color.setHex(0x9db8ff); sun.intensity = s.moonLight; }
     peaks.material.opacity = 1 - Math.min(1, s.cloud * 1.3); peaks.visible = peaks.material.opacity > 0.01;
     this.paintSky(sky, s);
     const clear = 1 - s.cloud;
     set(this.sun.material.color, s.sunColor); this.sun.material.opacity = clear; this.sun.visible = s.sunUp && clear > 0.02;
-    set(this.halo.material.color, s.sunColor); this.halo.material.opacity = 0.42 * clear; this.halo.visible = this.sun.visible;
+    set(this.halo.material.color, s.sunColor); this.halo.material.opacity = 0.2 * clear; this.halo.visible = this.sun.visible;
     this.moon.material.color.setHex(0xe8eeff); this.moon.material.opacity = s.night * clear; this.moon.visible = this.moon.material.opacity > 0.02;
     this.stars.material.opacity = s.night * clear; this.stars.visible = this.moon.visible;
     this.pool.visible = this.glow.visible = s.lamps > 0.02;
@@ -104,15 +107,17 @@ export class Atmosphere {
   }
 
   paintSky(sky, s) {
-    const p = sky.geometry.attributes.position, c = sky.geometry.attributes.color, col = new THREE.Color(), d = this.sunDir, warm = s.sunUp ? (1 - s.cloud) * clamp(1.15 - d.y * 1.6, 0, 1) * 0.5 : 0;
-    const stops = [s.horizon, s.middle, s.top].map((v) => set(new THREE.Color(), v)), glow = set(new THREE.Color(), s.sunColor);
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) / 3800, y = p.getY(i) / 3800, z = p.getZ(i) / 3800;
-      if (y < 0.24) col.copy(stops[0]).lerp(stops[1], clamp(y / 0.24, 0, 1)); else col.copy(stops[1]).lerp(stops[2], Math.min(1, (y - 0.24) / 0.5));
-      if (y > -0.02) col.lerp(glow, warm * Math.max(0, x * d.x + y * d.y + z * d.z) ** 6 * clamp(y * 12, 0, 1));
-      c.setXYZ(i, col.r, col.g, col.b);
-    }
-    c.needsUpdate = true;
+    const u = sky.material.uniforms, d = this.sunDir;
+    set(u.uLow.value, s.horizon); set(u.uMiddle.value, s.middle); set(u.uTop.value, s.top); set(u.uGlow.value, s.sunColor); u.uTrueSun.value.copy(d); u.uCloud.value = s.cloud;
+    u.uWarm.value = s.sunUp ? (1 - s.cloud) * clamp(1.15 - d.y * 1.6, 0, 1) : 0;
+  }
+  /** Now and then a small picture of the sky for reflections in goggles, windows, paint and ice. */
+  reflect(now) {
+    if (!this.renderer || !this.mirrors) { this.scene.environment = null; return; }
+    const s = this.state, mark = [Math.floor(this.hour * 3), Math.round(s.cloud * 4)].join(); if (mark === this.mark) return; this.mark = mark;
+    if (!this.dome) { this.dome = new THREE.Scene(); const m = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), this.scenery.sky.material), g = new THREE.Mesh(new THREE.CircleGeometry(39, 24).rotateX(-Math.PI / 2).translate(0, -3, 0), new THREE.MeshBasicMaterial()); this.dome.add(m, g); this.floor = g.material; this.maker = new THREE.PMREMGenerator(this.renderer); }
+    set(this.floor.color, s.horizon); this.floor.color.multiplyScalar(0.9);
+    const old = this.kept; this.kept = this.maker.fromScene(this.dome, 0, 0.1, 100); this.scene.environment = this.kept.texture; this.scene.environmentIntensity = 0.85; old?.dispose();
   }
 
   pickLamp(at) {
@@ -126,7 +131,7 @@ export class Atmosphere {
     this.snow.visible = amount > 0.02;
     if (!this.snow.visible) return;
     this.snow.material.opacity = 0.9 * amount;
-    this.wind.x += 3.4 * dt; this.wind.y -= 3.6 * dt; this.wind.z += 1.6 * dt;
+    const w = this.air || { x: 3.4, z: 1.6 }; this.wind.x += w.x * 0.8 * dt; this.wind.y -= 3.6 * dt; this.wind.z += w.z * 0.8 * dt;
     const o = [this.wind.x - cam.x, this.wind.y - cam.y, this.wind.z - cam.z], c = [cam.x, cam.y, cam.z];
     for (let i = 0; i < this.flakes.length; i++) { const a = i % 3, v = (this.home[i] + o[a]) % BOX; this.flakes[i] = c[a] + (v < 0 ? v + BOX : v) - BOX / 2; }
     this.snow.geometry.attributes.position.needsUpdate = true;

@@ -1,26 +1,31 @@
+import { lang, setLang } from './lang.js';
 // Settings, the list of controls, the pause menu and the list of players.
 const $ = (id) => document.getElementById(id), KEY = 'skigame.settings';
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 
 // ---- Settings of this device, shared by everyone who plays on it
-const DEFAULTS = { sound: 1, music: 0.7, mouse: 1, buzz: true, quality: 'auto', radar: true, names: true };
+const DEFAULTS = { sound: 1, music: 0.7, mouse: 1, buzz: true, quality: 'auto', radar: true, names: true, events: true, sway: true };
 export const settings = { ...DEFAULTS };
 try {
   const s = JSON.parse(localStorage.getItem(KEY)) || {};
   for (const k of ['sound', 'music']) if (s[k] >= 0 && s[k] <= 1) settings[k] = s[k];
   if (s.mouse >= 0.3 && s.mouse <= 2.5) settings.mouse = s.mouse;
   if (['auto', 'high', 'low'].includes(s.quality)) settings.quality = s.quality;
-  for (const k of ['radar', 'names', 'buzz']) if (typeof s[k] === 'boolean') settings[k] = s[k];
+  for (const k of ['radar', 'names', 'buzz', 'events', 'sway']) if (typeof s[k] === 'boolean') settings[k] = s[k];
 } catch { /* first visit or blocked storage */ }
 
 const FIELDS = [
   { key: 'sound', label: 'Zvuk', range: [0, 1] }, { key: 'music', label: 'Radio', range: [0, 1] }, { key: 'mouse', label: 'Brzina pogleda', range: [0.3, 2.5] },
   { key: 'quality', label: 'Slika', choices: { auto: 'Automatski', high: 'Najbolja', low: 'Najbrža' } },
   { key: 'radar', label: 'Radar', choices: { true: 'Da', false: 'Ne' } }, { key: 'names', label: 'Popis ekipe gore lijevo', choices: { true: 'Da', false: 'Ne' } },
+  { key: 'events', label: 'Slučajni događaji', choices: { true: 'Da', false: 'Ne' } },
+  { key: 'sway', label: 'Ljuljanje nakon alkohola', choices: { true: 'Da', false: 'Ne' } },
   { key: 'buzz', label: 'Vibracija', choices: { true: 'Da', false: 'Ne' } },
 ];
 export function buildSettings(changed, openRide) {
-  const box = $('settings');
+  const box = $('settings'), tongue = el('div', '', 'set'), pick = el('div', '', 'seg'); pick.translate = false; pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'Jezik / Language');
+  for (const [id, name] of [['hr', 'Hrvatski'], ['en', 'English']]) { const b = el('button', name); b.type = 'button'; b.setAttribute('aria-pressed', String(id === lang)); b.addEventListener('click', () => { if (id !== lang) setLang(id); }); pick.append(b); }
+  tongue.append(el('span', 'Jezik'), pick); box.append(tongue);
   for (const f of FIELDS) {
     const row = el(f.range ? 'label' : 'div', '', 'set'); row.append(el('span', f.label));
     const done = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* blocked storage */ } changed(); };
@@ -43,7 +48,7 @@ export function buildSettings(changed, openRide) {
 const CONTROLS = {
   'Vožnja': [['A D', 'zavoj'], ['W', 'zalet i spust'], ['S', 'kočenje'], ['Space', 'drži pa pusti za skok'], ['Shift', 'manual, ravnoteža W S'], ['1 2', 'skije, snowboard'], ['B', 'natrag na stazu'], ['Enter', 'natrag na vrh']],
   'U zraku': [['A D', 'rotacija'], ['W S', 'frontflip, backflip'], ['Q E C', 'grab'], ['Q + E', 'dvostruki grab'], ['A D', 'ravnoteža na railu']],
-  'Planina': [['E', 'žičara, utrka, dućan, koliba'], ['F', 'skini ili stavi opremu'], ['Shift', 'trčanje pješice'], ['I', 'inventar'], ['K', 'karta i cilj'], ['V', 'heli taxi, u najmu produžetak'], ['G', 'uđi u utrku'], ['X', 'odustani od utrke']],
+  'Planina': [['E', 'žičara, utrka, dućan, koliba, ski pomoć'], ['F', 'skini ili stavi opremu'], ['Shift', 'trčanje pješice'], ['I', 'inventar'], ['K', 'karta i cilj'], ['V', 'heli taxi, u najmu produžetak'], ['G', 'uđi u utrku ili događaj'], ['X', 'odustani od utrke ili smjene'], ['L', 'izazovi, sponzori, dvoboji']],
   'Vozila': [['E', 'uđi ili siđi, i kod prijatelja'], ['W S', 'gas i kočnica, heli naprijed i nazad'], ['A D', 'skretanje'], ['Space', 'heli gore'], ['Shift', 'heli dolje']],
   'Ekipa i ostalo': [['Tab', 'igrači i ljestvica'], ['T', 'chat'], ['J', 'skoči do ekipe'], ['R', 'radio'], ['M', 'zvuk'], ['Esc', 'pauza'], ['H', 'pokaži ili sakrij kontrole'], ['O N', 'proba: vrijeme, +3 sata']],
 };
@@ -52,7 +57,7 @@ const THUMBS = {
   'Desni palac': [['Skok', 'drži pa pusti'], ['Manual', 'drži u vožnji'], ['Trči', 'drži pješice'], ['Skini', 'oprema na leđa, u mjestu'], ['Pogled', 'povuci po praznom dijelu ekrana']],
   'U zraku': [['Grab', 'tri gumba, drži pa pusti prije doskoka'], ['Dvostruki', 'palac između prva dva']],
   'Vozila': [['Joystick', 'gas, kočnica i skretanje'], ['Gore Dolje', 'visina helikoptera'], ['Natpis', 'ulazak, silazak i produženje najma'], ['Karta', 'odaberi cilj pa Heli taxi']],
-  'Ostalo': [['Natpis', 'dodirni žičaru, utrku ili dućan kad se pojavi'], ['Karta', 'dodirni mjesto, strelice vode do njega'], ['Pauza', 'inventar, igrači, ljestvica, povratak na stazu']],
+  'Ostalo': [['Natpis', 'dodirni žičaru, utrku ili dućan kad se pojavi'], ['Karta', 'dodirni mjesto, strelice vode do njega'], ['Pauza', 'izazovi, inventar, igrači, ljestvica, povratak na stazu']],
 };
 /** thumbs: for a touch screen */
 export function controlsList(thumbs) {

@@ -91,7 +91,7 @@ export class Touch {
     show('Space', state !== 'lift' && state !== 'sled', state === 'crash' ? 'Ustani' : state === 'heli' ? 'Gore' : 'Skok');
     show('ShiftLeft', state === 'ride' || state === 'walk' || state === 'heli', state === 'walk' ? 'Trči' : state === 'heli' ? 'Dolje' : 'Manual');
     GRAB_KEYS.forEach((c, i) => show(c, state === 'air', GRABS[p.style][i + 1]));
-    $('gearTap').hidden = !slow; $('gearTap').textContent = state === 'walk' ? 'Obuj' : 'Skini';
+    $('gearTap').hidden = !slow || !!p.inside; $('gearTap').textContent = state === 'walk' ? 'Obuj' : 'Skini';
     // A finger that waited for a button which just went away holds nothing any more.
     for (const f of this.fingers.values()) if (f.codes) f.codes = f.codes.filter((c) => !this.pad.find((b) => b.code === c).e.hidden);
     this.hold();

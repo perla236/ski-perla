@@ -1,7 +1,7 @@
 // Deterministic world: pure functions of (x, z) and a fixed seed. No rendering here.
 // Axes: +y is up, +z is downhill on Kronplatz with +x to the left. Units are metres.
 // The other mountains (areas.js) face other ways: each has a frame with v downhill and u to the left.
-import { AREAS, BRIDGES, LAKE, VALLEY, WILDS, levelName } from './areas.js';
+import { AREAS, BRIDGES, LAKE, VALLEY, WILDS, levelName, TRACKS } from './areas.js';
 export const SEED = 20031027;
 export const WORLD = { halfW: 3200, minZ: -1700, maxZ: 4500, backZ: -1545, startZ: -1436, finishZ: 1330 };
 export const START = { x: 0, z: WORLD.startZ };
@@ -295,6 +295,7 @@ export const LINKS = [ // tracks across the benches: x, z, x, z, half width
   [-620, -40, -240, 5, 9], [-240, -30, 60, 15, 10], [60, -30, 222, 10, 10], [222, -35, 545, 10, 9],
   [-80, 20, -190, 100, 10], [-195, 650, -90, 720, 10], [-265, 700, 60, 735, 9], [60, 690, 222, 730, 9], [222, 690, 590, 735, 9],
   ...VALLEY,
+  ...Object.values(TRACKS).flatMap(([id, half, ...pts]) => pts.slice(1).map((b, i) => { const a = areaById[id || 'kronplatz'], p = a.toWorld(...pts[i]), q = a.toWorld(...b); return [p.x, p.z, q.x, q.z, half]; })),
 ];
 
 function segmentDist(x, z, ax, az, bx, bz) {
@@ -428,6 +429,11 @@ const PROFILES = {
   },
   slab: (f) => (s, w, s0) => (s0 < 1.2 ? (f.H * s) / 1.2 : f.H),
   log: (f) => () => f.H,
+  // Bumps in rows, each row shifted against the next; the field rises gently out of the run.
+  moguls: (f) => (s, w) => {
+    const edge = smoothstep(0, 7, s) * (1 - smoothstep(f.L - 7, f.L, s)) * (1 - smoothstep(f.W / 2 - 2.2, f.W / 2, Math.abs(w)));
+    return edge * f.H * (0.5 - 0.5 * Math.cos((s / 7.4) * Math.PI * 2) * Math.cos((w / 4.4) * Math.PI * 2));
+  },
   pipe: (f) => (s, w, s0, w0) => {
     const a = Math.abs(w), b = Math.abs(w0), ends = smoothstep(0, 18, s) * (1 - smoothstep(f.L - 12, f.L, s));
     if (b < PIPE.floor) return 0;
@@ -516,7 +522,12 @@ export const wild = [
   ...areas.slice(1).flatMap((a, i) => wildFeatures(40 + i, 60, (rnd) => a.toWorld(-1150 + rnd() * 2300, -650 + rnd() * 1450), () => a.yaw)),
   ...WILDS.flatMap((w, i) => wildFeatures(50 + i, 45, (rnd) => ({ x: w.x0 + 200 + rnd() * (w.x1 - w.x0 - 400), z: w.z0 + 300 + rnd() * (w.z1 - w.z0 - 500) }), fall)),
 ];
-export const features = [...kickers, ...redKickers, ...park, ...wild];
+/** Mogul fields along one edge of steep runs, clear of races and lifts. */
+export const moguls = [['sylvester', -300, 1], ['herrnegg', -1030, -1], ['lorenzi', 330, -1], ['ogorjelica', 140, 1], ['rajska', -610, 1], ['skocine', 90, -1], ['skocine2', -40, -1], ['zvoh', -860, 1], ['krvavec', -30, -1], ['krzisce', 790, 1], ['njivice', -820, 1], ['graben', 240, 1], ['konta', -630, 1], ['zadnji', -660, -1]].map(([id, v, side]) => {
+  const r = runById[id], a = r.at(v), b = r.at(v + 70), w = side * (r.half(v + 35) - 8), yaw = Math.atan2(b.x - a.x, b.z - a.z);
+  return Object.assign(new Feature('moguls', 'moguls', a.x + Math.cos(yaw) * w, a.z - Math.sin(yaw) * w, yaw, 70, 12, 0.62), { run: r, v });
+});
+export const features = [...kickers, ...redKickers, ...park, ...wild, ...moguls];
 
 const featureSquares = new Squares(features, 40, (f) => f.reach);
 export function featureAt(x, z) {
@@ -626,6 +637,9 @@ for (const [kind, list] of [['trees', trees], ['rocks', rocks]]) for (const o of
   if (!planted.has(k)) planted.set(k, { trees: [], rocks: [] });
   planted.get(k)[kind].push(o);
 }
+export const natureKnown = (i, j) => planted.has(i * 100 + j);
+/** Takes a square planted elsewhere (groundworker.js); it is the same as natureAt would make here. */
+export function adoptNature(i, j, n) { if (natureKnown(i, j)) return; n.trees.forEach(addRound); n.rocks.forEach(addRound); planted.set(i * 100 + j, n); }
 export function natureAt(i, j) {
   const k = i * 100 + j;
   let n = planted.get(k);

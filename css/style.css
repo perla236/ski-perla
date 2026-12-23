@@ -183,3 +183,18 @@ kbd { display: inline-block; font: 700 11.5px Verdana, sans-serif; padding: 2px 
 #rent { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100vw - 32px)); height: fit-content; max-height: 94vh; overflow: auto; padding: 18px 20px; background: #0c0e1dee; z-index: 3; } #rent p { margin: 6px 0 10px; } #rentMoney { color: #7dff6b; font-weight: 700; } #rentNote { color: var(--gold); font-weight: 700; min-height: 20px; }
 #rent [data-rent] { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 11px 14px; border-left: 5px solid #b06bff; } #rent [data-rent] b { display: block; font: 24px/1.2 var(--display); } #rent [data-rent] span { font-size: 13.5px; font-weight: 400; }
 #mapTaxi:disabled { opacity: .5; }
+
+/* Through a door */
+#fade { position: fixed; inset: 0; z-index: 4; background: #07080d; opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+#fade.on { opacity: 1; }
+/* Croatian or English */
+.langs { margin: 2px 0 12px; } #login .langs { width: 100%; max-width: 1115px; } .langs button { font: 13px Verdana, sans-serif; padding: 5px 11px; }
+
+/* Challenges, sponsors, season */
+#career > .seg { margin-bottom: 12px; } .career h3 { font: 23px/1.1 var(--display); letter-spacing: .02em; color: var(--gold); margin: 16px 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .career h3:first-child { margin-top: 0; } .career h3 small { font: 700 12.5px Verdana, sans-serif; color: #cfd6ee; letter-spacing: 0; text-align: right; }
+.career .goal { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin-bottom: 9px; font-size: 13.5px; } .goal b { font-weight: 700; } .goal span { font-variant-numeric: tabular-nums; color: #cfd6ee; text-align: right; } .goal i { height: 8px; align-self: center; background: #2a2540; overflow: hidden; } .goal u { display: block; height: 100%; background: var(--pink); } .goal small { color: #7dff6b; font-weight: 700; text-align: right; min-width: 52px; } .goal.done u { background: #32d96b; } .goal.done span { color: #7dff6b; }
+.career section { background: #1c1740; padding: 12px 14px; margin-bottom: 10px; } .career section::after { content: ''; display: block; clear: both; } .career section > small { display: block; margin: 2px 0 7px; font-size: 12.5px; color: #cfd6ee; } .career section h3 { margin: 0 0 4px; } .career figure { float: right; width: 92px; margin: 0 0 4px 12px; } .career figure > :first-child { width: 100%; height: auto; display: block; } .career section .goal, .career .part { clear: both; } .career .part { font-weight: 700; } .career section > button { margin-top: 4px; } .career .duel p { margin: 0 0 10px; } .career .warn { color: #ff8a8a; font-weight: 700; }
+.tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 12px; } .tiers > div { background: #1c1740; padding: 5px 6px 7px; min-height: 52px; font-size: 12.5px; } .tiers b { white-space: nowrap; font-size: 11.5px; } .tiers small { display: block; color: #9a9ab5; } .tiers .big { border-bottom: 3px solid var(--gold); } .tiers .have { background: #1d5a3a; } .tiers .have small { color: #cfe9d8; } .tiers > div > :is(img, canvas) { width: 100%; height: auto; display: block; }
+@media (max-width: 900px), (max-height: 480px) { .career figure { width: 76px; } .career section { padding: 9px 10px; } .career h3 { font-size: 19px; margin-top: 11px; } }
+#menuBody:has(> #career:not([hidden])) { width: min(600px, 100vw - 340px - var(--sl) - var(--sr)); }
+.card { min-width: 0; } .dish b { font-size: 13px; overflow-wrap: anywhere; } .card .alc { color: #ff9ab8; }

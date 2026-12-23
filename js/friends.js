@@ -1,13 +1,15 @@
 // Other real players: drawn like you, with their nickname over the head.
+import { isDeep } from './rooms.js';
+import { snowAt, sinkOf } from './snow.js';
 import * as THREE from '../vendor/three.module.js';
 import { Rider } from './rider.js';
 import { Ragdoll } from './ragdoll.js';
 import { Label } from './labels.js';
 import { PHYS } from './config.js';
-import { lifts, HANG } from './lifts.js';
+import { lifts, onSeat, HANG, SIT } from './lifts.js';
 import { surfaceHeight } from './world.js';
 import { numberOf } from './net.js';
-import { drawSeated, stow } from './garage.js';
+import { drawSeated, drawRide, stow } from './garage.js';
 
 const SEEN = 700, STEP = 1 / 60, seat = {}, shift = new THREE.Vector3(), still = new THREE.Vector3();
 
@@ -45,7 +47,7 @@ class Friend {
     const lead = p.craft && p.craft.host !== this.num && boat(p.craft.host);
     if (lead) { p.pos.copy(lead.pos); p.up.copy(lead.up); p.yaw = lead.yaw; p.vel.copy(lead.vel); }
     if (p.mode !== 'lift' || !p.riding) this.chair = null; else if (!this.chair) this.chair = chairAt(p.pos);
-    if (this.chair) sitOn(this.chair, p.pos); // the network runs late, the chair does not
+    if (this.chair) sitOn(this.chair, p.pos, rider.look?.pack !== 'none'); // the network runs late, the chair does not
 
     const far = Math.hypot(p.pos.x - cam.x, p.pos.y - cam.y, p.pos.z - cam.z), show = far < SEEN;
     rider.root.visible = show;
@@ -61,15 +63,15 @@ class Friend {
       }
       rider.animateCrash(dt, this.ragdoll, PHYS.gravity);
     } else if (show && p.mode !== 'crash') {
-      if (p.craft) drawSeated(rider, dt, p, p.pos, PHYS.gravity); else { stow(rider, false); rider.animate(dt, p, p.pos, PHYS.gravity); }
-      if (far < 120) effects.spray(dt, p, p.pos, this.spray);
+      if (p.craft) drawSeated(rider, dt, p, p.pos, PHYS.gravity); else if (p.mode === 'lift' && p.riding && !isDeep(p.pos.y)) drawRide(rider, dt, p, p.pos, PHYS.gravity, this.chair?.lift.kind === 'gondola'); else { stow(rider, isDeep(p.pos.y)); rider.animate(dt, p, p.pos, PHYS.gravity); }
+      if (far < 120) { p.snow = { sink: p.mode === 'ground' ? sinkOf(snowAt(p.pos.x, p.pos.z, SNOW), Math.hypot(p.vel.x, p.vel.z)) : 0 }; p.skid = p.mode === 'ground' ? Math.abs(p.vel.x * Math.cos(p.yaw) - p.vel.z * Math.sin(p.yaw)) : 0; effects.spray(dt, p, p.pos, this.spray); effects.follow(this.peer.id, p, p.pos); }
     }
     const h = show && !(p.mode === 'crash' && !this.ragdoll) ? rider.joints.head : null, x = h ? h.x : p.pos.x, y = (h ? h.y : p.pos.y + 1.7) + 0.25, z = h ? h.z : p.pos.z;
     this.name.at(x, y, z, cam, 1.6);
     this.talk -= dt;
     if (this.talk > 0 && far < 150) this.speech.at(x, y + this.name.sprite.scale.y * 1.1, z, cam, 1.8); else this.speech.hide();
   }
-  say(text) { this.speech.set(text, 'say'); this.talk = 3 + text.length * 0.06; }
+  say(text) { this.speech.raw = true; this.speech.set(text, 'say'); this.talk = 3 + text.length * 0.06; }
   remove() {
     this.rider.dispose();
     for (const l of [this.name, this.speech]) l.dispose();
@@ -77,10 +79,10 @@ class Friend {
 }
 
 /** Moves a delayed position onto the chair itself, keeping the side they sit on. */
-export function sitOn({ lift, chair }, pos) {
+export function sitOn({ lift, chair }, pos, pack = false) {
   lift.at(lift.chair(chair), seat);
   const rx = Math.cos(seat.yaw), rz = -Math.sin(seat.yaw), side = Math.max(-0.7, Math.min(0.7, (pos.x - seat.x) * rx + (pos.z - seat.z) * rz));
-  pos.set(seat.x + rx * side, seat.y - HANG - 0.45, seat.z + rz * side);
+  onSeat(lift, seat, side, pos, pack);
 }
 
 /** The chair someone sits on, so nobody from the crowd is drawn in the same seat. */
@@ -88,12 +90,13 @@ export function chairAt(pos) {
   let best = null, near = 9; // chairs are 28 m apart, but the ropes of a lift run close together at its ends
   for (const lift of lifts) for (let i = 0; i < lift.count; i++) {
     lift.at(lift.chair(i), seat);
-    const d = Math.hypot(seat.x - pos.x, seat.y - HANG - 0.45 - pos.y, seat.z - pos.z);
+    const d = Math.hypot(seat.x - pos.x, seat.y - HANG - SIT - pos.y, seat.z - pos.z);
     if (d < near) { near = d; best = { lift, chair: i }; }
   }
   return best;
 }
 
+const SNOW = {};
 export class Friends {
   constructor(scene, effects) { this.scene = scene; this.effects = effects; this.all = new Map(); }
   get list() { return [...this.all.values()]; }
@@ -112,6 +115,21 @@ export class Friends {
     for (const f of this.all.values()) if (f.here && f.p.mode === 'lift' && f.p.pos.distanceTo(pos) < 3) ids.push(f.peer.id);
     ids.sort();
     return (ids.indexOf(id) - (ids.length - 1) / 2) * (ids.length > 2 ? 0.6 : 0.85);
+  }
+
+  /** Shoving in a mass race: only the one who was run into falls. Returns that nickname. */
+  shove(me, ids, clash) {
+    if (me.mode === 'crash' || me.mode === 'lift') return null;
+    for (const { p, here, peer } of this.all.values()) {
+      if (!here || !ids.has(peer.id) || p.mode === 'crash' || p.mode === 'lift') continue;
+      const c = clash(me, p, me.mode === 'drive' || p.mode === 'drive' ? 1.5 : 0.8); if (!c) continue;
+      me.pos.x += c.nx * c.depth / 2; me.pos.z += c.nz * c.depth / 2;
+      if (me.mode === 'ground') me.pos.y = surfaceHeight(me.pos.x, me.pos.z);
+      if (c.into <= 0) continue;
+      me.vel.x += c.nx * c.into * 0.6; me.vel.z += c.nz * c.into * 0.6;
+      if (c.me) return peer.nick;
+    }
+    return null;
   }
 
   /** Keeps players from standing in each other. Returns the nickname of anyone hit hard. */

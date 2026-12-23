@@ -1,4 +1,6 @@
+import { promille, stageOf } from './drink.js';
 import { STYLES, TUNE, TUNE_DEFS, saveTune } from './config.js';
+import { SNOW_NAMES } from './snow.js';
 const $ = (id) => document.getElementById(id);
 
 /** 12345 as 12 345. */
@@ -52,8 +54,8 @@ export class Hud {
   }
   life(body, profile, level) {
     for (const k of ['hp', 'stamina']) { const n = Math.ceil((body[k] / body.max[k]) * 100); if (this[k] !== n) { this[k] = n; $(k + 'Bar').style.width = n + '%'; $(k + 'Bar').parentElement.classList.toggle('low', n < 25); } }
-    this.show('money', '$' + nice(profile.money)); this.show('level', `RAZINA ${level}`);
-    this.show('bonus', body.bonus ? `${body.bonus.name} ${Math.ceil(body.bonus.left)} s` : '');
+    this.show('money', nice(profile.money) + ' €'); this.show('level', `RAZINA ${level}`);
+    this.show('bonus', [body.bonus && `${body.bonus.name} ${Math.ceil(body.bonus.left)} s`, body.drunk > 0.5 && `${stageOf(body.drunk)} ${promille(body.drunk)} ‰`].filter(Boolean).join(' · '));
   }
   comboEnd(points, names, kind) { this.show('comboNames', names); this.show('comboPoints', points); $('combo').className = 'on ' + kind; this.comboTime = 1.8; }
   show(id, text) { if ((this.texts ??= {})[id] !== text) { this.texts[id] = text; $(id).textContent = text; } }
@@ -62,10 +64,10 @@ export class Hud {
   update(dt, p, ride) {
     const kmh = Math.round(p.speed * 3.6);
     if (kmh !== this.kmh) { this.kmh = kmh; $('speed').textContent = kmh; }
-    const tag = ride || [p.onFoot ? 'PJEŠICE' : STYLES[p.style].name, p.fakie && !p.airborne && p.mode !== 'crash' ? 'SWITCH' : '', p.powder && p.mode === 'ground' && !p.onFoot ? 'OFF-PISTE' : ''].filter(Boolean).join(' · ');
+    const tag = ride || [p.onFoot ? 'PJEŠICE' : STYLES[p.style].name, p.fakie && !p.airborne && p.mode !== 'crash' ? 'SWITCH' : '', p.mode === 'ground' && !p.onFoot ? (p.snow?.bury > 0.45 ? 'NAGNI SE NATRAG' : SNOW_NAMES[p.snow?.now.kind] || '') : ''].filter(Boolean).join(' · ');
     if (tag !== this.shown) { this.shown = tag; $('gear').textContent = tag; }
     $('charge').style.transform = `scaleX(${p.charge})`;
-    $('alt').textContent = Math.round(p.pos.y + 1625) + ' m';
+    $('alt').textContent = Math.round((p.inside ? p.inside.stop.y : p.pos.y) + 1625) + ' m';
     if (this.zoneTimer > 0 && (this.zoneTimer -= dt) <= 0) $('zone').className = '';
     if (this.timer > 0 && (this.timer -= dt) <= 0) $('msg').classList.remove('on');
   }

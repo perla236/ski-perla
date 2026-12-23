@@ -24,7 +24,7 @@ export class Chat {
   }
   add(name, text) {
     const row = document.createElement('p');
-    if (name) { const b = document.createElement('b'); b.textContent = name + ': '; row.append(b); } else row.className = 'note';
+    if (name) { row.translate = false; const b = document.createElement('b'); b.textContent = name + ': '; row.append(b); } else row.className = 'note';
     row.append(text); $('chatLog').append(row);
     while ($('chatLog').children.length > KEEP) $('chatLog').firstChild.remove();
     setTimeout(() => row.classList.add('old'), 12000);

@@ -75,22 +75,63 @@ export function earn(p, { money = 0, xp = 0 }) {
 export function buy(p, id) {
   const it = byId[id];
   if (!it || p.owned.includes(id)) return 'To već imaš.';
+  if (it.prize) return 'To se ne može kupiti.';
   if (levelOf(p.xp) < it.level) return `Treba ti razina ${it.level}.`;
-  if (p.money < it.price) return `Fali ti $${it.price - p.money}.`;
+  if (p.money < it.price) return `Fali ti ${it.price - p.money} €.`;
   p.money -= it.price; p.owned.push(id); p.paint[id] = 0; p.gear[it.slot] = id;
   return '';
 }
 
 // ---- Food and drink
-const dish = (id, name, price, hp, stamina, bonus) => ({ id, name, price, hp, stamina, bonus });
+// alc: points of alcohol, 100 is as drunk as it gets (see drink.js). cure: points taken away, true ends it.
+const dish = (id, name, price, hp, stamina, bonus, more = {}) => ({ id, name, price, hp, stamina, bonus, ...more });
+const brave = (n, time) => ({ name: 'Hrabrost', time, pay: 1 + n / 100, text: `zarada od trikova +${n} %, ${String(time / 60).replace('.', ',')} min` });
 export const FOOD = Object.fromEntries([
   dish('caj', 'Planinski čaj', 5, 8, 30),
-  dish('vino', 'Kuhano vino', 9, 12, 15, { name: 'Hrabrost', time: 120, pay: 1.2, text: 'zarada od trikova +20 %, 2 min' }),
-  dish('grah', 'Grah s kobasicom', 15, 55, 35, { name: 'Čvrst na nogama', time: 150, stats: { hold: 10 }, text: 'stabilnost +10 %, 2,5 min' }),
-  dish('burger', 'Burger', 17, 45, 50),
+  dish('kakao', 'Vrući kakao', 6, 12, 35),
+  dish('kava', 'Kava', 4, 0, 40, null, { cure: 15 }),
+  dish('mlijeko', 'Mlijeko', 4, 10, 15, null, { cure: true }),
   dish('energija', 'Energetski napitak', 12, 0, 80, { name: 'Pun energije', time: 90, stats: { pop: 8, speed: 2 }, text: 'skok +8 %, brzina +2 %, 1,5 min' }),
+  dish('grah', 'Grah s kobasicom', 15, 55, 35, { name: 'Čvrst na nogama', time: 150, stats: { hold: 10 }, text: 'stabilnost +10 %, 2,5 min' }, { cure: 8 }),
+  dish('burger', 'Burger', 17, 45, 50, null, { cure: 8 }),
+  dish('pizza', 'Pizza', 13, 40, 40, null, { cure: 8 }),
   dish('krafna', 'Krafna', 4, 10, 20),
-  dish('pizza', 'Pizza', 13, 40, 40),
-  dish('pregled', 'Pregled i zavoj', 25, 100, 0),
+  dish('pregled', 'Pregled i zavoj', 25, 100, 0, null, { cure: true }),
+  // Kronplatz: South Tyrol and Italy
+  dish('knedle', 'Knedle sa špekom', 14, 45, 45, null, { cure: 8 }),
+  dish('schlutz', 'Schlutzkrapfen', 15, 35, 55, null, { cure: 8 }),
+  dish('smarn', 'Kaiserschmarrn', 13, 25, 60),
+  dish('strudla', 'Štrudla od jabuka', 7, 15, 35),
+  // Jahorina
+  dish('cevapi', 'Ćevapi u somunu', 10, 55, 40, null, { cure: 8 }),
+  dish('corba', 'Teleća čorba', 7, 40, 25, null, { cure: 12 }),
+  dish('ustipci', 'Uštipci s kajmakom', 6, 25, 40),
+  dish('bkava', 'Bosanska kava', 3, 0, 45, null, { cure: 20 }),
+  // Krvavec and Vogel
+  dish('ricet', 'Ričet', 9, 45, 40, null, { cure: 10 }),
+  dish('jota', 'Jota', 9, 50, 30, null, { cure: 10 }),
+  dish('strukli', 'Štruklji sa skutom', 8, 20, 50),
+  dish('gulas', 'Gulaš sa žgancima', 13, 55, 40, null, { cure: 8 }),
+  // With alcohol
+  dish('pivo', 'Pivo', 5, 5, 15, null, { alc: 13 }),
+  dish('vino', 'Kuhano vino', 9, 12, 15, brave(20, 120), { alc: 16 }),
+  dish('hugo', 'Hugo spritz', 9, 0, 20, null, { alc: 14 }),
+  dish('bombardino', 'Bombardino', 8, 8, 25, brave(20, 90), { alc: 21 }),
+  dish('jager', 'Čaj s rumom', 8, 15, 30, null, { alc: 20 }),
+  dish('kuhana', 'Kuhana rakija', 4, 15, 10, brave(25, 90), { alc: 26 }),
+  dish('sljivovica', 'Šljivovica', 3, 5, 5, brave(30, 60), { alc: 30 }),
+  dish('borovnicevec', 'Borovničevec', 4, 8, 10, brave(20, 90), { alc: 23 }),
+  dish('medica', 'Medica', 4, 10, 10, null, { alc: 19 }),
 ].map((d) => [d.id, d]));
-export const MENUS = { hut: ['caj', 'vino', 'grah', 'burger', 'energija'], PEKARA: ['krafna', 'caj'], PIZZERIA: ['pizza', 'energija'], AMBULANTA: ['pregled', 'caj'] };
+const PUB = ['caj', 'kava', 'kakao', 'mlijeko', 'energija'], KRON = ['knedle', 'schlutz', 'smarn', 'burger', 'strudla', ...PUB, 'pivo', 'vino', 'hugo', 'bombardino'];
+export const MENUS = {
+  hut: KRON, kronplatz: KRON,
+  jahorina: ['cevapi', 'corba', 'grah', 'ustipci', 'caj', 'bkava', 'kakao', 'mlijeko', 'energija', 'pivo', 'vino', 'kuhana', 'sljivovica'],
+  krvavec: ['gulas', 'jota', 'ricet', 'strukli', 'strudla', ...PUB, 'pivo', 'vino', 'borovnicevec', 'medica'],
+  vogel: ['ricet', 'jota', 'grah', 'strukli', 'strudla', ...PUB, 'pivo', 'vino', 'borovnicevec', 'medica'],
+  'GASSL APRÈS-SKI': ['burger', 'knedle', ...PUB, 'pivo', 'vino', 'hugo', 'bombardino', 'jager', 'sljivovica'],
+  GIGGERALM: ['knedle', 'schlutz', 'smarn', 'burger', 'strudla', ...PUB, 'pivo', 'vino', 'hugo', 'jager'],
+  PEKARA: ['krafna', 'strudla', 'caj', 'kava', 'kakao', 'mlijeko'], PIZZERIA: ['pizza', 'schlutz', 'kava', 'mlijeko', 'energija', 'pivo', 'hugo'], AMBULANTA: ['pregled', 'caj', 'mlijeko'], HITNA: ['pregled', 'caj', 'mlijeko'],
+};
+/** What is served at a place. area: id of the mountain it stands on. */
+export const menuOf = (name, area) => MENUS[name] || MENUS[area] || MENUS.hut;

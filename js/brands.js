@@ -1,4 +1,4 @@
-// Brand names on gear: lettering drawn here, or pictures the players put into logos/.
+// Logos on gear from logos/, one colour each: black on light gear, white on dark. Brands without a picture get lettering.
 import * as THREE from '../vendor/three.module.js';
 
 // font, slant, weight, letter spacing in px at size 52, lower case
@@ -16,7 +16,7 @@ export const BRANDS = Object.keys(STYLE);
 export const fileOf = (brand) => brand.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ /g, '-') + '.png';
 
 const pictures = new Map(), waiting = [];
-/** Loads the players' own logo pictures, if there are any. */
+/** Loads the logos listed in logos/popis.json. */
 export async function loadLogos() {
   let list = [];
   try { list = await (await fetch('logos/popis.json')).json(); } catch { return; }
@@ -27,10 +27,17 @@ export async function loadLogos() {
   }
 }
 
+const inked = new Map();
+/** The logo filled with one colour. */
+function tinted(brand, img, ink) {
+  const key = brand + ink;
+  if (!inked.has(key)) { const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = img.width; c.height = img.height; q.drawImage(img, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = ink; q.fillRect(0, 0, c.width, c.height); inked.set(key, c); }
+  return inked.get(key);
+}
 /** Brand centred at 0, 0 inside a w by h box. */
 function letter(g, brand, w, h, ink) {
   const img = pictures.get(brand);
-  if (img) { const k = Math.min(w / img.width, h / img.height); g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k); return; }
+  if (img) { const k = Math.min(w / img.width, h / img.height) * 0.96; g.drawImage(tinted(brand, img, ink), (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k); return; }
   const s = STYLE[brand], size = h * 0.82;
   g.font = `${s.italic ? 'italic ' : ''}${s.weight} ${size}px ${s.font}`; g.letterSpacing = (s.gap * size) / 52 + 'px';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
@@ -48,7 +55,7 @@ function material(key, w, h, brand, paint, extra) {
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
     const draw = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); paint(g); map.needsUpdate = true; };
     draw(); if (brand) waiting.push({ brand, draw });
-    kept.set(key, new THREE.MeshLambertMaterial({ map, ...extra }));
+    kept.set(key, new THREE.MeshStandardMaterial({ map, roughness: extra ? 0.7 : 0.22, ...extra }));
   }
   return kept.get(key);
 }

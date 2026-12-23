@@ -97,3 +97,17 @@ export const WILDS = [
   { name: 'FREERIDE ŠUMA', x0: -3200, x1: -690, z0: -1700, z1: 1100 }, { name: 'DIVLJA KOTLINA', x0: 690, x1: 3200, z0: -1700, z1: 1100 },
   { name: 'OLIMPIJSKA ŠUMA', x0: -3200, x1: -450, z0: 1900, z1: 4500 }, { name: 'LAVINSKI ŽLIJEB', x0: 450, x1: 3200, z0: 1900, z1: 4500 },
 ];
+/** Packed tracks cut through the forest for the mass races: half width, then u, v of each corner in the frame of the mountain (null: Kronplatz, which is the world). */
+export const TRACKS = {
+  kronBench: [null, 8, [20, -830], [-90, -780], [-215, -735], [-190, -690]], kronPark: [null, 8, [-226, 0], [-196, 62], [-180, 110]], kronOut: [null, 8, [-172, 650], [-120, 700], [-10, 735], [45, 790]],
+  toLake: [null, 8, [-8, 1650], [-2, 1780]], westGate: [null, 8, [-330, 1469], [-268, 1530], [-240, 1590], [-222, 1650]], eastGate: [null, 8, [250, 1469], [165, 1480], [150, 1540], [150, 1690], [135, 1790]], shoreWest: [null, 8, [-236, 1750], [-226, 1810], [-205, 1880]], shoreSouth: [null, 9, [-185, 2070], [-236, 1992], [-205, 1925], [-120, 1890]], vogStart: ['vogel', 8, [345, 200], [385, 360]],
+  kaosLink: ['jahorina', 10, [45, -350], [-60, -290], [-188, -200]],
+  // Shortcuts: narrower, straighter, and with trees close by.
+  kronForest: [null, 4, [14, -905], [-70, -790], [-150, -690], [-184, -600]],
+  kronGully: [null, 4, [-232, -505], [-232, -380], [-222, -230], [-228, -45]],
+  jahForest: ['jahorina', 4, [-2, -640], [-80, -470], [-165, -290], [-190, -170]],
+  jahField: [null, 4.5, [-770, 1494], [-640, 1545], [-480, 1650], [-330, 1770], [-215, 1850]],
+  krvForest: ['krvavec', 4, [-198, -650], [-110, -470], [-20, -320], [62, -130]],
+  krvField: [null, 4.5, [770, 1494], [640, 1545], [480, 1650], [350, 1750], [240, 1820]],
+  vogWall: ['vogel', 4.5, [392, 372], [372, 520], [345, 670], [308, 800]],
+};

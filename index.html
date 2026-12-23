@@ -16,6 +16,7 @@
 <body>
 <canvas id="view"></canvas>
 
+<div id="fade"></div>
 <div id="hud" hidden>
   <div id="status"><div id="gear"></div><div id="alt"></div><div id="clock"></div><div id="money"></div>
     <div class="bar hp" title="Zdravlje"><i id="hpBar"></i></div><div class="bar st" title="Stamina"><i id="staminaBar"></i></div>
@@ -66,32 +67,34 @@
 <div id="pause" role="dialog" aria-labelledby="pauseTitle" hidden>
   <div class="side"><h2 id="pauseTitle">Pauza</h2><p id="pauseNote"></p>
     <nav class="list" id="pauseNav">
-      <button type="button" id="goOn">Nastavi</button><button type="button" id="pauseMap">Karta</button><button type="button" id="pauseBag">Inventar</button><button type="button" data-page="players">Igrači</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" id="pauseQuit" hidden>Odustani od utrke</button><button type="button" id="pauseBoard" class="thumbs">Ljestvica</button><button type="button" id="pauseRun" class="thumbs">Natrag na stazu</button><button type="button" id="pauseTop">Natrag na vrh</button><button type="button" id="toMenu">Glavni izbornik</button>
+      <button type="button" id="goOn">Nastavi</button><button type="button" data-page="career">Izazovi</button><button type="button" id="pauseMap">Karta</button><button type="button" id="pauseBag">Inventar</button><button type="button" data-page="players">Igrači</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" id="pauseQuit" hidden>Odustani od utrke</button><button type="button" id="pauseBoard" class="thumbs">Ljestvica</button><button type="button" id="pauseRun" class="thumbs">Natrag na stazu</button><button type="button" id="pauseTop">Natrag na vrh</button><button type="button" id="toMenu">Glavni izbornik</button>
     </nav></div>
   <div class="page" id="pauseBody" hidden><div id="playersPage" hidden></div></div>
 </div>
 
 <div id="login" hidden>
   <h1>Ski Game</h1>
+  <div class="seg langs" role="group" aria-label="Jezik / Language" translate="no"><button type="button" data-lang="hr" lang="hr">Hrvatski</button><button type="button" data-lang="en" lang="en">English</button></div>
   <form id="loginForm" class="panel">
     <label class="nick">Ime <input id="loginName" maxlength="16" autocomplete="username" spellcheck="false" list="loginNames"></label><datalist id="loginNames"></datalist>
     <label class="nick">Lozinka <input id="loginPass" type="password" maxlength="64" autocomplete="current-password"></label>
     <div class="row"><button id="loginGo" class="small" type="submit">Prijava</button><button id="loginNew" class="small" type="button">Novi račun</button></div>
     <p id="loginStatus" role="status"></p>
     <div class="row"><button id="loginGuest" class="quiet small" type="button">Igraj kao gost</button><button id="loginImport" class="quiet small" type="button">Uvezi (.json)</button></div>
-    <p>Račun postoji samo u ovom pregledniku. Nemoj koristiti lozinku koju imaš drugdje. Zaboravljena se ne može vratiti.</p>
+    <p id="loginNote">Račun postoji samo u ovom pregledniku. Nemoj koristiti lozinku koju imaš drugdje. Zaboravljena se ne može vratiti.</p>
   </form>
   <input id="saveFile" type="file" accept=".json,application/json" hidden>
 </div>
 
 <div id="menu">
   <div class="side"><h1><span>Ski</span> <span>Game</span></h1>
+    <div class="seg langs" role="group" aria-label="Jezik / Language" translate="no"><button type="button" data-lang="hr" lang="hr">Hrvatski</button><button type="button" data-lang="en" lang="en">English</button></div>
     <p id="loading">Slažem planinu…</p>
     <div id="choice" hidden>
       <div id="who"><b id="whoNick"></b><span id="whoLevel"></span><span id="whoMoney"></span><i><u id="whoBar"></u></i></div>
       <div class="seg" id="styles" role="group" aria-label="Što voziš"><button type="button" data-style="ski">Skije</button><button type="button" data-style="board">Snowboard</button></div>
       <nav class="list" id="menuNav">
-        <button type="button" id="play">Igraj</button><button type="button" data-page="editor">Lik</button><button type="button" id="menuBag">Inventar</button><button type="button" data-page="online" id="onlineToggle">Soba: javna</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" data-page="account" id="accountToggle">Račun</button><button type="button" data-page="install" id="installToggle" hidden>Instaliraj</button>
+        <button type="button" id="play">Igraj</button><button type="button" data-page="career">Izazovi</button><button type="button" data-page="editor">Lik</button><button type="button" id="menuBag">Inventar</button><button type="button" data-page="online" id="onlineToggle">Soba: javna</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" data-page="account" id="accountToggle">Račun</button><button type="button" data-page="install" id="installToggle" hidden>Instaliraj</button>
       </nav>
     </div></div>
   <div class="page" id="menuBody" hidden>
@@ -109,8 +112,9 @@
       <label class="nick" id="pinRow">PIN sobe <input id="pin" maxlength="32" autocomplete="off" spellcheck="false" placeholder="dogovorite ga među sobom"></label>
       <p id="roomNote"></p>
       <p id="netStatus" role="status"></p>
-      <p id="ipNote">Veza ide izravno između igrača, pa računala u istoj sobi vide IP adrese jedno drugome.</p>
+      <p id="ipNote">Veza ide izravno između igrača, pa računala u istoj sobi vide IP adrese jedno drugome. Kad mreža to ne dopusti, podaci idu šifrirani preko javnog posrednika.</p>
     </div>
+    <div id="career" hidden></div>
     <div id="settings" hidden></div>
     <div id="controls" hidden></div>
     <div id="install" hidden>

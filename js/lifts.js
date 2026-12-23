@@ -4,6 +4,13 @@ import { LIFT_LINES, addRound, addSolid, getTerrainHeight, nearestRun, areaAt, P
 export const SPEED = 14;
 const SPACING = 28, R = 2.6, STATION_CABLE = 4.3;
 export const HANG = 3.6; // cable to seat
+/** Seated people are drawn this far below the cushion: from the soles to the seat of the trousers. */
+export const SIT = 0.39;
+/** Place on a chair or in a cabin whose grip is at `at`; side in metres, pack: room for a backpack behind the back. */
+export function onSeat(lift, at, side, out, pack = false) {
+  const f = (lift.kind === 'gondola' ? -0.15 : 0) + (pack ? 0.13 : 0), s = Math.sin(at.yaw), c = Math.cos(at.yaw);
+  out.x = at.x + c * side + s * f; out.y = at.y - HANG - SIT; out.z = at.z - s * side + c * f; return out;
+}
 export const clock = { now: () => Date.now() / 1000 };
 
 class Lift {

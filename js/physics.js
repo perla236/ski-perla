@@ -2,6 +2,8 @@
 import { Vector3 } from '../vendor/three.module.js';
 import { PHYS, STYLES, TUNE, WALK } from './config.js';
 import { WORLD, START, PIPE, clamp, surfaceHeight, surfaceNormal, featureAt, contact, offPiste, nearestRun, areaAt } from './world.js';
+import { SkiSurfacePhysics } from './snow.js';
+import { keepInside } from './rooms.js';
 import './places.js'; // registers buildings, cars and lamps as obstacles
 import './lifts.js'; // registers pylons
 
@@ -24,7 +26,7 @@ export class Player {
     this.normal = new Vector3(0, 1, 0);
     this.up = new Vector3(0, 1, 0);
     this.events = []; this.hold = 1; this.before = 0;
-    this.onFoot = false;
+    this.onFoot = false; this.snow = new SkiSurfacePhysics();
     this.respawn();
   }
 
@@ -71,6 +73,7 @@ export class Player {
   }
 
   placeAt(x, z) {
+    this.inside = null;
     this.pos.set(x, surfaceHeight(x, z), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0, 0);
@@ -85,7 +88,7 @@ export class Player {
     this.charge = 0; this.jumpHeld = false; this.popped = false;
     this.skid = 0; this.tuck = false; this.braking = false; this.pushing = false;
     this.flipLock = { fwd: false, back: false };
-    this.powder = offPiste(x, z) > 0;
+    this.powder = offPiste(x, z) > 0; this.snow.reset(x, z);
   }
 
   crash(reason) {
@@ -169,13 +172,15 @@ export class Player {
     let vn = vel.dot(n);
     vel.addScaledVector(n, -vn);
     const speed = vel.length();
-    this.powder = offPiste(pos.x, pos.z) > 0;
+    const snow = this.snow.step(dt, this, input, speed, g);
+    this.powder = this.snow.now.off > 0;
+    if (this.snow.bury >= 1) { this.snow.bury = 0; this.crash('Vrhovi zakopani u puder'); return; }
     this.feature = featureAt(pos.x, pos.z);
     this.braking = input.back;
     this.tuck = input.fwd && !input.back && speed > PHYS.pushMax;
     this.pushing = input.fwd && !input.back && !this.tuck;
 
-    this.yawRate = this.turnRate(input, speed);
+    this.yawRate = this.turnRate(input, speed) * snow.carve;
     this.yaw += this.yawRate * dt;
 
     f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -185,15 +190,16 @@ export class Player {
 
     // Edges cancel sideways motion up to their grip; beyond that you skid.
     this.skid = Math.abs(vl);
-    const grip = cfg.grip * TUNE.turn * (input.back ? 0.75 : 1) * (this.powder ? 0.85 : 1);
+    const grip = cfg.grip * TUNE.turn * (input.back ? 0.75 : 1) * snow.grip;
     vl -= clamp(vl * 0.3, -grip * dt, grip * dt);
     if (Math.abs(vl) < 0.03) vl = 0;
 
+    if (snow.push && vf > 0) vf += snow.push;
     if (this.pushing && vf < PHYS.pushMax) vf += PHYS.pushAccel * dt;
 
     const k = (this.tuck ? PHYS.tuckDrag : PHYS.drag) * cfg.dragMul / (TUNE.speed * TUNE.speed);
-    let slow = k * speed * speed + (this.powder ? PHYS.powderFriction : PHYS.friction) * g + 0.8 * Math.abs(this.steer);
-    if (input.back) slow += PHYS.brake;
+    let slow = k * speed * speed + PHYS.friction * g + snow.slow + 0.8 * Math.abs(this.steer);
+    if (input.back) slow += PHYS.brake * snow.brake;
     const now = Math.hypot(vf, vl);
     if (now > 0) {
       const s = Math.max(0, now - slow * dt) / now;
@@ -286,14 +292,17 @@ export class Player {
     surfaceNormal(this.pos.x, this.pos.z, n);
     const impact = Math.max(0, -vel.dot(n));
     const real = this.airTime > LOOSE_TIME;
+    this.snow.reset(this.pos.x, this.pos.z); const deep = this.snow.now.depth, soft = this.hold * (1 + this.snow.now.soft * (this.snow.now.kind === 'powder' ? Math.min(1, deep / 0.25) : 1));
     const tilt = Math.abs(wrapAngle(this.flip)), side = Math.abs(this.headingError());
     if (real) {
       if (tilt > 1.0) return this.crash('Loš doskok — rotacija nije dovršena');
       if (side > 1.05 && vel.length() > 7) return this.crash('Loš doskok — bočno na smjer');
-      if (impact > PHYS.crashImpact * this.hold) return this.crash('Pretvrd doskok');
+      if (deep > 0.2 && wrapAngle(this.flip) > 0.62 && vel.length() > 8) return this.crash('Vrhovi zakopani u puder');
+      if (impact > PHYS.crashImpact * soft) return this.crash('Pretvrd doskok');
     }
     vel.addScaledVector(n, impact);
-    const sloppy = real && (tilt > 0.5 || side > 0.55 || impact > PHYS.heavyImpact * this.hold);
+    const sloppy = real && (tilt > 0.5 || side > 0.55 || impact > PHYS.heavyImpact * soft);
+    if (real && deep > 0.1) vel.multiplyScalar(1 - 0.2 * Math.min(0.5, deep)); // soft snow takes some speed
     if (sloppy) vel.multiplyScalar(0.8);
     this.mode = 'ground';
     this.flip = 0; this.flipRate = 0;
@@ -314,6 +323,11 @@ export class Player {
     else this.vel.set(0, 0, 0);
   }
 
+  /** Into a room (rooms.js), without skis. placeAt() leads out again. */
+  enter(room) {
+    const x = room.x + room.enter.x, z = room.z + room.enter.z; this.onFoot = true; this.placeAt(x, z); this.inside = room;
+    this.pos.y = this.prev.y = room.y; this.up.set(0, 1, 0); this.yaw = Math.PI; this.vel.set(0, 0, 0);
+  }
   stepWalk(dt, input) {
     const { pos, vel } = this;
     const side = input.steer, ahead = (input.fwd ? 1 : 0) - (input.back ? 1 : 0), moving = side || ahead;
@@ -333,6 +347,7 @@ export class Player {
     this.jumpHeld = input.jump;
 
     pos.x += vel.x * dt; pos.z += vel.z * dt;
+    if (this.inside) { keepInside(this.inside, pos); this.footAir = pos.y > this.inside.y || vel.y > 0; if (this.footAir) { vel.y -= WALK.gravity * dt; pos.y = Math.max(this.inside.y, pos.y + vel.y * dt); if (pos.y <= this.inside.y) { vel.y = 0; this.footAir = false; } } this.up.set(0, 1, 0); return; }
     let h = surfaceHeight(pos.x, pos.z);
     if (h - pos.y > WALK.maxStep) { // too tall to step onto
       pos.x = this.prev.x; pos.z = this.prev.z; vel.x = vel.z = 0;

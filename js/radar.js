@@ -31,7 +31,7 @@ export class Radar {
       if (far > rim) { if (!stick) return; p.x *= rim / far; p.y *= rim / far; }
       g.save(); g.translate(R + p.x, R + p.y); draw(); g.restore();
     };
-    for (const p of this.places) if (!goal || p.kind !== 'race') put(p, false, () => drawIcon(g, p.kind));
+    for (const p of this.places) if (!goal || p.kind !== 'race' && p.kind !== 'mass') put(p, false, () => drawIcon(g, p.kind));
     if (guide?.goal && !goal) {
       if (guide.route) {
         g.strokeStyle = '#ffb300'; g.lineWidth = 4; g.lineJoin = 'round'; g.save(); g.beginPath(); g.arc(R, R, R - 4, 0, 7); g.clip(); g.beginPath();
@@ -41,7 +41,7 @@ export class Radar {
       put(guide.goal, true, () => { g.fillStyle = '#ffb300'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -8); g.lineTo(7, 0); g.lineTo(0, 8); g.lineTo(-7, 0); g.closePath(); g.fill(); g.stroke(); });
     }
     if (goal) put(goal, true, () => { g.fillStyle = '#ff2e88'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); g.stroke(); });
-    for (const m of marks) put(m, true, () => { g.fillStyle = '#b06bff'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2; g.beginPath(); g.rect(-5, -5, 10, 10); g.fill(); g.stroke(); });
+    for (const m of marks) put(m, true, () => { g.fillStyle = m.event ? '#7dff6b' : '#b06bff'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2; g.beginPath(); g.rect(-5, -5, 10, 10); g.fill(); g.stroke(); });
     for (const f of friends) put(f, true, () => { g.fillStyle = '#ffc531'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.stroke(); });
     g.save(); g.translate(R, R); g.rotate(yaw - heading);
     g.fillStyle = '#fff'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 7); g.lineTo(0, 3.5); g.lineTo(-6.5, 7); g.closePath(); g.stroke(); g.fill(); g.restore();

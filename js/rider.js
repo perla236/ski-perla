@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { surfaceHeight, clamp } from './world.js';
 import { DEFAULT_LOOK } from './profile.js';
-import { buildParts, solid } from './figure.js';
+import { bending, buildParts, isWoman, solid } from './figure.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const THIGH = 0.45, SHIN = 0.45, UPPER = 0.3, FORE = 0.3, TORSO = 0.5;
@@ -50,6 +50,7 @@ FOOT.drive = pose({ ph: 0.52, pz: -0.38, tp: 0.32, lx: 0.3, ly: -0.24, lz: 0.42,
 FOOT.hold = pose({ ph: 0.52, pz: -0.38, tp: 0.12, lx: 0.25, ly: -0.42, lz: 0.3, kn: 0.55 });
 SKI.sit = pose({ ph: 0.52, pz: -0.38, tp: -0.05, lx: 0.2, ly: -0.36, lz: 0.32, px: 0, py: -0.7, pz2: 0.7, kn: 0.1 });
 BOARD.sit = board({ ph: 0.52, pz: -0.38, tp: -0.05, ty: 0, hy: 0, lx: 0.24, ly: -0.36, lz: 0.32, slide: Math.PI / 2, kn: 0.1, gap: 0.2 });
+BOARD.rest = board({ ph: 0.13, pz: -0.62, tp: -0.22, ty: 0, hy: 0, lx: 0.34, ly: -0.4, lz: -0.26, slide: Math.PI / 2, kn: 0.25, gap: 0.24 }); // sitting in the snow
 SKI.grab = pose({ ph: 0.44, pz: -0.2, tp: 1.05, lx: 0.55, ly: -0.05, lz: 0.05, py: -0.3, pz2: -0.95, gap: 0.12 });
 BOARD.grab = board({ ph: 0.44, pz: -0.14, tp: 0.95, ty: 0.1, lx: 0.7, ly: 0.15, lz: 0 });
 SKI.manual = pose({ ph: 0.74, pz: -0.2, tp: 0.45, lx: 0.6, ly: -0.05, lz: 0.3, py: -0.5, pz2: -0.8 });
@@ -110,22 +111,28 @@ export class Rider {
       return;
     }
     this.clear();
-    const parts = buildParts(style, look); this.parts = {};
-    for (const k in parts) this.parts[k] = solid(parts[k]);
+    const parts = buildParts(style, look, 2, true), limbs = []; this.parts = {};
+    for (const k in parts) if (!/^(arm|leg)/.test(k)) this.parts[k] = solid(parts[k]);
+    for (const s of ['L', 'R']) {
+      const x = s === 'L' ? 1 : -1, wide = isWoman(look) ? 0.176 : 0.2;
+      limbs.push(bending(parts['arm' + s], [this.parts['up' + s], this.parts['fo' + s], this.parts.torso], UPPER, { at: [x * wide, 0.19], soft: 0.09, much: 0.85, lean: x * -0.04 }));
+      limbs.push(bending(parts['leg' + s], [this.parts['th' + s], this.parts['sh' + s], this.parts.pelvis], THIGH, { at: [x * 0.1, -0.03], soft: 0.1, much: 0.45 }));
+    }
     this.stowed = false;
-    this.root.add(...Object.values(this.parts));
+    this.root.add(...Object.values(this.parts), ...limbs);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = !o.userData.keep || o.name === 'top'; });
   }
 
   clear() {
-    this.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+    this.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); } });
     this.root.clear();
   }
-  dispose() { this.clear(); this.scene?.remove(this.root); }
+  dispose() { this.clear(); this.root.removeFromParent(); }
 
   pickPose(p, speed) {
     const S = POSES[this.style];
     if (p.driving) return FOOT.drive;
+    if (p.resting) return BOARD.rest;
     if (p.holding) return FOOT.hold;
     if (p.mode === 'lift') return p.riding ? (p.onFoot ? FOOT : S).sit : (p.onFoot ? FOOT : S).idle;
     if (p.onFoot) return p.footAir ? FOOT.jump : speed > 5 ? FOOT.run : speed > 0.4 ? FOOT.walk : FOOT.idle;
@@ -160,13 +167,14 @@ export class Rider {
 
     // Whole-body frame: snow tilt, heading, flip, lean.
     const q = this.q.setFromUnitVectors(Y, p.up), r = new THREE.Quaternion();
+    const deep = p.mode === 'ground' ? Math.min(0.17, (p.snow?.sink || 0) * 0.55) : 0; this.under = (this.under || 0) + (deep - (this.under || 0)) * (1 - Math.exp(-7 * dt)); // legs in loose snow
     // A manual rides on the tails: tips up, more or less by balance.
     this.tips = (this.tips || 0) + ((p.manual ? 0.24 - (p.balance || 0) * 0.16 : 0) - (this.tips || 0)) * (1 - Math.exp(-12 * dt));
     this.reach = (this.reach || 0) + ((p.grab ? 1 : 0) - (this.reach || 0)) * (1 - Math.exp(-10 * dt));
     if (p.grab) this.grab = p.grab;
     q.multiply(r.setFromAxisAngle(Y, p.yaw)).multiply(r.setFromAxisAngle(X, p.flip - this.tips));
     // Flips turn around the hips, not the feet.
-    this.origin.copy(at).addScaledVector(p.up, 0.8).sub(t1.set(0, 0.8, 0).applyQuaternion(q)).addScaledVector(p.up, 0.7 * Math.sin(this.tips));
+    this.origin.copy(at).addScaledVector(p.up, 0.8 - this.under).sub(t1.set(0, 0.8, 0).applyQuaternion(q)).addScaledVector(p.up, 0.7 * Math.sin(this.tips));
     q.multiply(r.setFromAxisAngle(Z, -this.lean));
 
     const J = this.joints, bob = speed > 3 && p.mode === 'ground' ? Math.sin(this.phase * 2.3) * Math.min(0.012, speed * 0.0005) : 0;
@@ -177,14 +185,14 @@ export class Rider {
     const slide = o.slide * (this.lean < -0.05 ? -1 : 1);
     this.footQ = q.clone().multiply(r.setFromAxisAngle(Y, slide));
     const B = this.body.copy(q).multiply(r.setFromAxisAngle(Y, o.by + slide));
-    const ph = Math.max(0.42, o.ph - this.landDip + bob);
+    const ph = Math.max(p.resting ? 0.1 : 0.42, o.ph - this.landDip + bob);
     J.pelvis.set(0, ph, o.pz).applyQuaternion(B).add(this.origin);
 
     const T = this.torsoQ.copy(B).multiply(r.setFromEuler(E.set(o.tp + this.landDip * 0.8, o.ty, o.tr + this.lean * (this.style === 'ski' ? 0.45 : 0.1), 'YXZ')));
     const fromT = (v, x, y, z) => v.set(x, y, z).applyQuaternion(T).add(J.neck);
     const stride = p.onFoot && p.mode === 'walk' && !p.footAir ? Math.min(0.5, speed * 0.075 + (speed > 0.3 ? 0.06 : 0)) : 0;
     J.neck.set(0, TORSO, 0).applyQuaternion(T).add(J.pelvis);
-    fromT(J.shL, 0.2, -0.05, 0); fromT(J.shR, -0.2, -0.05, 0);
+    const sh = isWoman(this.look) ? 0.176 : 0.2; fromT(J.shL, sh, -0.05, 0); fromT(J.shR, -sh, -0.05, 0);
     fromT(J.haL, o.lx, o.ly, o.lz); fromT(J.haR, o.rx, o.ry, o.rz);
     if (this.reach > 0.02 && this.grab) for (const [s, to] of Object.entries(REACH[this.style][this.grab])) {
       J['ha' + s].lerp(t3.set(...to).applyQuaternion(this.style === 'ski' ? q : this.footQ).add(this.origin), this.reach);

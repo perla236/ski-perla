@@ -5,7 +5,9 @@ import { VALLEY, LAKE, WILDS } from './areas.js';
 import { buildings, stops, STREET } from './places.js';
 import { lifts } from './lifts.js';
 import { courses } from './races.js';
+import { massCourses } from './mass.js';
 import { stands } from './craft.js';
+import { helps } from './firstaid.js';
 import { findRoute, peaks } from './route.js';
 
 export const PX = 0.4; // map pixels per metre
@@ -48,7 +50,7 @@ export function mapPicture() {
   return c;
 }
 
-const ICON = { shop: ['#19e0ff', '$'], food: ['#ff9d2e', 'cup'], clinic: ['#ff4b4b', '+'], lift: ['#f4f4f4', '↑'], race: ['#ff4f9a', 'flag'], rent: ['#b06bff', 'H'] };
+const ICON = { shop: ['#19e0ff', '€'], food: ['#ff9d2e', 'cup'], clinic: ['#ff4b4b', '+'], lift: ['#f4f4f4', '↑'], race: ['#ff4f9a', 'flag'], mass: ['#ffc531', 'flag'], rent: ['#b06bff', 'H'], rescue: ['#ffffff', '+'] };
 /** Marker at the origin of a 2D context. */
 export function drawIcon(g, kind) {
   const [color, sign] = ICON[kind];
@@ -58,9 +60,10 @@ export function drawIcon(g, kind) {
   else { g.font = 'bold 11px Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sign, 0, 0.5); }
 }
 export const places = [
-  ...[...stops, ...stands].map((s) => ({ x: s.x, z: s.z, kind: s.kind, name: s.name })),
+  ...[...stops, ...stands, ...helps].map((s) => ({ x: s.x, z: s.z, kind: s.kind, name: s.name })),
   ...lifts.flatMap((l) => [{ x: l.load.x, z: l.load.z, kind: 'lift', name: `${l.kind === 'gondola' ? 'Gondola' : 'Žičara'} ${l.name}` }, ...(l.back ? [{ x: l.back.load.x, z: l.back.load.z, kind: 'lift', name: `Gondola ${l.name}` }] : [])]),
   ...courses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'race', name: c.name })),
+  ...massCourses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'mass', name: c.name })),
 ];
 export const metres = (d) => (d >= 995 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d / 10) * 10} m`);
 
@@ -194,7 +197,7 @@ export class BigMap {
     const wide = scale > 0.27;
     if (wide) for (const r of runs) { const p = r.at((r.z0 * 0.55 + r.z1 * 0.45)); text(p, 0, r.name, 12, r.level === 'black' ? '#d9deea' : r.level === 'red' ? '#ffb3b8' : r.level === 'blue' ? '#bcd0ff' : '#b6ffd3'); }
     for (const p of places) {
-      if (!wide && p.kind !== 'lift' && p.kind !== 'race' && scale < 0.16) continue;
+      if (!wide && p.kind !== 'lift' && p.kind !== 'race' && p.kind !== 'mass' && scale < 0.16) continue;
       const [x, y] = this.screen(p); if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
       g.save(); g.translate(x, y); if (scale < 0.16) g.scale(0.7, 0.7); drawIcon(g, p.kind); g.restore();
       if (scale > 0.5) text(p, 15, p.name.toUpperCase(), 11);
@@ -204,7 +207,7 @@ export class BigMap {
     text({ x: -40, z: 1500 }, 0, 'SELO', 14); text(LAKE, 0, 'JEZERO', 13, '#dff1ff');
     const pin = (o, color, r) => { const [x, y] = this.screen(o); g.fillStyle = color; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); };
     for (const f of this.friends()) { pin(f, '#ffc531', 6); text(f, -15, f.name, 13, '#ffe08a'); }
-    for (const f of this.marks()) { pin(f, '#b06bff', 7); text(f, -15, f.name, 13, '#e2ccff'); }
+    for (const f of this.marks()) { pin(f, f.event ? '#7dff6b' : '#b06bff', 7); text(f, -15, f.name, 13, f.event ? '#d6ffce' : '#e2ccff'); }
     if (goal) { pin(goal, '#ff2e88', 8); text(goal, 19, goal.name, 14, '#ffd0e4'); }
     const m = this.me(), [x, y] = this.screen(m);
     g.save(); g.translate(x, y); g.rotate(-m.yaw + Math.PI); g.fillStyle = '#fff'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(8.5, 9); g.lineTo(0, 4.5); g.lineTo(-8.5, 9); g.closePath(); g.stroke(); g.fill(); g.restore();

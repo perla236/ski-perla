@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player } from '../js/physics.js';
 import { Crowd } from '../js/crowd.js';
+import { buildParts } from '../js/figure.js';
 import { nearestRun } from '../js/world.js';
-import { randomLook, loadProfile, cleanNick } from '../js/profile.js';
+import { OPTIONS, cleanLook, randomLook, loadProfile, cleanNick } from '../js/profile.js';
 
 test('crowd rides, falls, gets up and keeps going', () => {
   const crowd = new Crowd(null, 11); crowd.far = Infinity; const me = new Player('ski'), start = performance.now();
@@ -40,4 +41,16 @@ test('looks and nicknames are safe to load', () => {
   const p = loadProfile(saved);
   assert.ok(p.nick.length <= 16 && !/[<>]/.test(p.nick)); assert.equal(p.look.build, 'big'); assert.equal(p.look.beard, 'full'); assert.notEqual(p.look.skin, 123); assert.equal(typeof p.look.jacket, 'number');
   assert.equal(cleanNick(null), ''); assert.ok(Object.keys(randomLook()).length > 10);
+});
+
+test('women can be chosen, saved and sent, and are about half of the crowd', () => {
+  const her = cleanLook({ sex: 'woman', hair: 'plait', beard: 'full' });
+  assert.equal(her.sex, 'woman'); assert.equal(her.hair, 'plait'); assert.equal(cleanLook({}).sex, 'man'); assert.equal(cleanLook({ sex: 'x' }).sex, 'man');
+  const him = cleanLook({ ...her, sex: 'man' }), verts = (look, part) => { let n = 0; buildParts('ski', look)[part].traverse((o) => { n += o.geometry?.attributes.position.count || 0; }); return n; };
+  assert.ok(verts(him, 'head') > verts({ ...him, beard: 'none' }, 'head')); assert.equal(verts(her, 'head'), verts({ ...her, beard: 'none' }, 'head')); // no beard on her
+  const women = new Crowd(null, 5).npcs.filter((n) => n.rider.look.sex === 'woman'); assert.ok(women.length > 14 && women.length < 40, String(women.length));
+  for (const o of OPTIONS.find((q) => q.key === 'hair') && Object.keys(OPTIONS.find((q) => q.key === 'hair').choices)) for (const head of ['helmet', 'hair']) for (const style of ['ski', 'board']) for (const level of [0, 1, 2]) {
+    const parts = buildParts(style, { ...her, hair: o, head }, level);
+    for (const k in parts) parts[k].traverse((m) => { if (m.isMesh) assert.ok(m.geometry.attributes.position.array.every(Number.isFinite), o + k); });
+  }
 });

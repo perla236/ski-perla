@@ -1,13 +1,15 @@
 // Multiplayer without a server. Players find each other through public relays, then talk directly
 // (WebRTC). Everyone is equal: each client owns its own rider and nobody is the host.
 // Two ways of finding people run side by side; whoever is found twice is still one player.
+// Where two networks refuse a direct connection, the relay (relay.js) carries the messages instead.
 import { cleanLook, cleanNick } from './profile.js';
 import { clamp, WORLD } from './world.js';
 import { CODES } from './craft.js';
+import { BROKERS, TURN, joinRelay } from './relay.js';
 
-export const APP = 'skigame-7f3c19d2', ROOM = 'planina', PUBLIC = 'javna-planina', VERSION = 7;
+export const APP = 'skigame-7f3c19d2', ROOM = 'planina', PUBLIC = 'javna-planina', VERSION = 10;
 export const RATE = 50; // ms between position updates
-const DELAY = 130, AHEAD = 250, MAX_PLAYERS = 24;
+const DELAY = 130, SLOW = 125, SLOW_DELAY = 330, AHEAD = 250, MAX_PLAYERS = 24;
 const MODES = ['ground', 'air', 'crash', 'walk', 'lift', 'drive'];
 const FLAGS = ['onFoot', 'footAir', 'jumpHeld', 'braking', 'tuck', 'pushing', 'airborne', 'riding', 'powder', 'board', 'manual', 'grinding'];
 const GRAB = 1 << 12; // the grab number sits above the flags
@@ -45,7 +47,7 @@ export function unpack(a) {
 
 /** Plays received states back a moment late, so gaps between them can be filled in smoothly. */
 export class Timeline {
-  constructor() { this.list = []; this.offset = null; }
+  constructor(delay = DELAY) { this.list = []; this.offset = null; this.delay = delay; }
   add(s, now) {
     const last = this.list.at(-1);
     if (last && s.t <= last.t) return;
@@ -59,7 +61,7 @@ export class Timeline {
   at(now) {
     const { list } = this;
     if (!list.length) return null;
-    const t = now - this.offset - DELAY;
+    const t = now - this.offset - this.delay;
     while (list.length > 2 && list[1].t <= t) list.shift();
     const a = list[0], b = list[1];
     if (!b || t <= a.t) {
@@ -83,7 +85,7 @@ const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.
 /** The two ways of finding people. Loaded only when someone goes online. */
 async function publicStrategies() {
   const t = await import('../vendor/trystero.js');
-  return [{ name: 'nostr', join: t.joinNostr, wait: 0 }, { name: 'torrent', join: t.joinTorrent, wait: 4000 }];
+  return [{ name: 'nostr', join: t.joinNostr, wait: 0 }, { name: 'torrent', join: t.joinTorrent, wait: 3000 }, ...BROKERS.map(([name, url], i) => ({ name, join: joinRelay(url), wait: i ? 0 : 1500 }))];
 }
 
 export class Net {
@@ -113,8 +115,8 @@ export class Net {
   }
 
   open(way, pin) {
-    const room = way.join({ appId: APP, password: pin || PUBLIC, identity: 'none', maxReceiveBytes: 65536 }, pin ? ROOM : PUBLIC);
-    const link = { name: way.name, room, meta: room.makeAction('meta'), state: room.makeAction('state'), chat: room.makeAction('chat'), event: room.makeAction('event'), time: room.makeAction('time', { kind: 'request' }) };
+    const room = way.join({ appId: APP, password: pin || PUBLIC, identity: 'none', maxReceiveBytes: 65536, ...(TURN.length ? { turnConfig: TURN } : {}) }, pin ? ROOM : PUBLIC);
+    const link = { name: way.name, room, relay: !!room.relay, meta: room.makeAction('meta'), state: room.makeAction('state'), chat: room.makeAction('chat'), event: room.makeAction('event'), bots: room.makeAction('bots'), time: room.makeAction('time', { kind: 'request' }) };
     this.links.push(link);
     const live = (f) => (...a) => { if (this.links.includes(link)) return f(...a); };
     const key = (peerId) => link.name + ':' + peerId, who = (ctx) => this.peers.get(this.routes.get(key(ctx.peerId)));
@@ -133,11 +135,12 @@ export class Net {
       p.quota = Math.min(12, (p.quota ?? 12) + (now - (p.heard ?? now)) / 500); p.heard = now;
       if (p.quota >= 1) { p.quota--; this.on.event?.(p, m); }
     }));
+    link.bots.onMessage(live((m, ctx) => { const p = who(ctx); if (p && m && typeof m === 'object') this.on.bots?.(p, m, performance.now()); }));
     room.onPeerJoin(live(({ peerId }) => this.hello(link, peerId)));
     room.onPeerLeave(live(({ peerId }) => this.drop(key(peerId))));
     room.onError?.(live((e) => {
       if (e.code === 'decrypt-failed' && !this.peers.size) this.on.status('Netko je u sobi, ali PIN vam se ne slaže.', 'bad');
-      else if (e.code === 'peer-connect-failed' && !this.peers.size) this.on.status('Našao sam igrača, ali mreža ne dopušta izravnu vezu.', 'bad');
+      else if (e.code === 'peer-connect-failed' && !this.peers.size) this.on.status(this.links.some((l) => l.relay) ? 'Mreža ne dopušta izravnu vezu. Spajam preko posrednika…' : 'Našao sam igrača, ali mreža ne dopušta izravnu vezu.', 'busy');
     }));
     this.report();
   }
@@ -161,17 +164,20 @@ export class Net {
     if (!known) {
       this.routes.set(key, p.id); p.ways.push({ link, peerId, key });
       p.ways.sort((a, b) => this.links.indexOf(a.link) - this.links.indexOf(b.link));
-      this.measure(p);
+      this.route(p); this.measure(p);
     }
     if (fresh) { this.on.join(p); this.report(); } else this.on.change(p);
   }
+
+  /** Over the relay states come less often and less evenly, so they are played back a little later. */
+  route(p) { p.relay = !!p.ways[0]?.link.relay; p.line.delay = p.relay ? SLOW_DELAY : DELAY; }
 
   drop(key) {
     const p = this.peers.get(this.routes.get(key));
     this.routes.delete(key);
     if (!p) return;
     p.ways = p.ways.filter((w) => w.key !== key);
-    if (p.ways.length) return;
+    if (p.ways.length) { this.route(p); return; }
     this.peers.delete(p.id); this.agree(); this.on.leave(p); this.report();
   }
 
@@ -187,7 +193,8 @@ export class Net {
     this.sent = now;
     const data = pack(player, now);
     for (const p of this.peers.values()) {
-      if (p.busy || !p.ways.length) continue; // slow connection: skip a beat rather than queue
+      if (p.busy || !p.ways.length || (p.relay && now - (p.last ?? -1e9) < SLOW - 4)) continue; // slow connection: skip a beat rather than queue
+      p.last = now;
       p.busy = true;
       const { link, peerId } = p.ways[0], done = () => { p.busy = false; };
       Promise.resolve(link.state.send(data, { target: peerId })).then(done, done);
@@ -200,6 +207,14 @@ export class Net {
   }
   /** Races and results; to everyone, or to one player. */
   tell(data, only) { for (const p of only ? [only] : this.peers.values()) if (p.ways[0]) this.quiet(p.ways[0].link.event.send(data, { target: p.ways[0].peerId })); }
+  /** Bots of a mass race, to those in it. A slow connection skips a beat. */
+  bots(data, ids) {
+    for (const id of ids) {
+      const p = this.peers.get(id); if (!p?.ways[0] || p.full || (p.relay && performance.now() - (p.lastBots ?? -1e9) < SLOW * 2 - 4)) continue;
+      p.lastBots = performance.now(); p.full = true; const done = () => { p.full = false; };
+      Promise.resolve(p.ways[0].link.bots.send(data, { target: p.ways[0].peerId })).then(done, done);
+    }
+  }
   /** New nickname, looks or gear. */
   update(me) {
     this.me = me;

@@ -2,9 +2,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { stops as doors } from './places.js';
 import { stands } from './craft.js';
-const stops = [...doors, ...stands];
+import { helps } from './firstaid.js';
+const stops = [...doors, ...stands, ...helps];
 
-const COLOR = { shop: 0x19e0ff, food: 0xff9d2e, clinic: 0xff4b4b, rent: 0xb06bff };
+const COLOR = { shop: 0x19e0ff, food: 0xff9d2e, clinic: 0xff4b4b, rent: 0xb06bff, rescue: 0xffffff };
 export class StopView {
   constructor(scene) {
     const ring = new THREE.CylinderGeometry(1.5, 1.5, 0.9, 20, 1, true), mats = Object.fromEntries(Object.entries(COLOR).map(([k, color]) => [k, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })]));

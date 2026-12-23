@@ -32,8 +32,9 @@ export const buildings = [
     return [...d.base, [undefined, undefined, -250], [undefined, undefined, 250]].map(([sign, neon, u], i) => { const p = a.toWorld(u, a.finish + (i % 2 ? 92 : 88)); return b(p.x, p.z, a.yaw + S, sign?.includes('SHOP') ? 22 : 17, 12, 2, WOOD[i % 4], ROOF[(i + 1) % 4], sign, neon); });
   }),
 ];
+export const SUNK = 0.62;
 for (const o of buildings) {
-  o.y = getTerrainHeight(o.x, o.z);
+  o.y = getTerrainHeight(o.x, o.z) - SUNK; // the footing sits in the snow, one step up to the door
   o.h = 0.9 + o.floors * 2.9;
   addSolid({ x: o.x, z: o.z, y: o.y - 2, yaw: o.yaw, hw: o.w / 2, hd: o.d / 2, top: o.h + 2 + o.w * 0.2, kind: 'building' });
 }
@@ -50,7 +51,7 @@ for (const h of [...huts, ...buildings.filter((o) => ['CORONES', 'CIMA', 'GIGGER
     const p = local(h, x, front + 4.4), y = getTerrainHeight(p.x, p.z);
     tables.push({ ...p, y, yaw: h.yaw });
     addSolid({ ...p, y, yaw: h.yaw, hw: 0.75, hd: 1.15, top: 0.85, kind: 'bench' });
-    for (const s of [-1, 1]) for (const k of [-0.42, 0.42]) seats.push({ ...local({ ...p, yaw: h.yaw }, k, s * 0.88), y, yaw: h.yaw + (s > 0 ? Math.PI : 0) });
+    for (const s of [-1, 1]) for (const k of [-0.42, 0.42]) seats.push({ ...local({ ...p, yaw: h.yaw }, k, s * 0.53), up: 0.03, y, yaw: h.yaw + (s > 0 ? Math.PI : 0) });
   }
   for (const x of [-3.7, 4.6]) { const p = local(h, x, front + 6.4), y = getTerrainHeight(p.x, p.z); umbrellas.push({ ...p, y, yaw: 0, color: h.neon }); post(p.x, p.z, 0.1, 2.6, 'pylon'); }
   const r = local(h, h.w / 2 + 1.2, front - 1), y = getTerrainHeight(r.x, r.z);
@@ -83,16 +84,21 @@ for (const g of guns) post(g.x, g.z, 0.5, 2.6, 'pylon');
 export const STREET = { x0: -310, x1: 220, z: 1469, half: 4.5 };
 export const PARKING = { x0: 98, x1: 188, z0: 1408, z1: 1452 };
 const CAR_COLORS = [0xd8202f, 0x1c4fa8, 0xf0f2f5, 0x1b1d24, 0xffb21f, 0x1f7a4a, 0x8c93a1, 0x6b2a7a];
+// More SUVs and pickups than anything else; most carry a ski box or skis.
+const CAR_KINDS = [{ type: 'suv', load: 'box' }, { type: 'pickup', load: 'box', chest: 0xd5dae2 }, { type: 'estate', load: 'skis' }, { type: 'suv', load: 'skis' }, { type: 'van', load: 'box' }, { type: 'pickup' }, { type: 'suv', load: 'box', chest: 0xd5dae2 }, { type: 'estate', load: 'box' }, { type: 'pickup', load: 'skis' }, { type: 'suv' }];
+/** Half width, half length and height of the kinds drawn in cars.js. */
+const CAR_ROOM = { estate: [0.94, 2.3, 1.5], suv: [1, 2.36, 1.8], pickup: [1.02, 2.68, 1.85], van: [1.01, 2.46, 2.06] };
+const carSize = (c) => { const [hw, hd, top] = CAR_ROOM[c.type]; return { hw, hd, top: top + (c.load === 'box' ? 0.5 : c.load === 'skis' ? 0.25 : 0.1) }; };
 export const cars = [];
 for (let i = 0; i < 20; i++) {
   const lane = i % 2, slot = i >> 1;
   if ((i * 7) % 5 === 1) continue; // a few free spots
-  cars.push({ x: PARKING.x0 + 8 + slot * 8.2, z: lane ? 1443 : 1417, yaw: lane ? Math.PI : 0, color: CAR_COLORS[(i * 5) % 8], van: i % 5 === 3 });
+  cars.push({ x: PARKING.x0 + 8 + slot * 8.2, z: lane ? 1443 : 1417, yaw: lane ? Math.PI : 0, color: CAR_COLORS[(i * 5) % 8], ...CAR_KINDS[cars.length % CAR_KINDS.length] });
 }
-cars.push({ x: -120, z: 1466.8, yaw: Math.PI / 2, color: 0xffd21f, van: false }, { x: 40, z: 1471.2, yaw: -Math.PI / 2, color: 0x1c4fa8, van: true });
+cars.push({ x: -120, z: 1466.8, yaw: Math.PI / 2, color: 0xffd21f, type: 'pickup', load: 'box' }, { x: 40, z: 1471.2, yaw: -Math.PI / 2, color: 0x1c4fa8, type: 'van', load: 'skis', closed: true });
 for (const c of cars) {
   c.y = getTerrainHeight(c.x, c.z);
-  addSolid({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, hw: 1, hd: 2.2, top: c.van ? 2.1 : 1.5, kind: 'car' });
+  addSolid({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, ...carSize(c), kind: 'car' });
 }
 
 export const lamps = [];
@@ -117,7 +123,7 @@ export const benches = [[-200, 1484, S], [-168, 1484, S], [-98, 1488, S], [-66, 
   .map(([x, z, yaw]) => {
     const o = { x, z, yaw, y: getTerrainHeight(x, z) };
     addSolid({ x, z, y: o.y, yaw, hw: 1, hd: 0.3, top: 0.9, kind: 'bench' });
-    for (const k of [-0.45, 0.45]) seats.push({ ...local(o, k, 0.02), y: o.y, yaw });
+    for (const k of [-0.45, 0.45]) seats.push({ ...local(o, k, 0.33), up: 0.03, y: o.y, yaw });
     return o;
   });
 

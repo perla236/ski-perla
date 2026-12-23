@@ -1,6 +1,6 @@
 // Small pictures of gear and dishes for the shops, taken of the real models on a stage of their own.
 import * as THREE from '../vendor/three.module.js';
-import { buildParts } from './figure.js';
+import { buildParts, solid } from './figure.js';
 import { byId, wear } from './economy.js';
 
 const W = 240, H = 180, made = new Map(), queue = [];
@@ -16,7 +16,7 @@ const all = (...c) => { const g = new THREE.Group(); g.add(...c); return g; };
 
 /** The piece as it would lie in a shop window. */
 function gearModel(slot, look) {
-  const P = buildParts(slot === 'board' ? 'board' : 'ski', look);
+  const P = buildParts(slot === 'board' ? 'board' : 'ski', look); for (const k in P) P[k] = solid(P[k]);
   if (slot === 'ski') return all(at(P.skiL, 0.09, 0, 0, PI / 2 - 0.12, 0, 0.12), at(P.skiR, -0.09, 0, -0.04, PI / 2 - 0.12, 0, -0.1)).rotateZ(-0.5);
   if (slot === 'board') return all(at(P.board, 0, 0, 0, PI / 2 - 0.1, 0, 0)).rotateZ(-0.6).rotateY(0.25);
   if (slot === 'boots') return all(at(P.boL, 0.1, 0, 0, 0, 0.75), at(P.boR, -0.1, 0, -0.06, 0, 0.75));
@@ -33,6 +33,10 @@ function dishModel(id) {
   const steam = () => [-0.12, 0.05, 0.16].map((x, i) => { const s = ball(0.05, 0xffffff, x, 0.52 + i * 0.05, 0); s.scale.set(0.6, 2.2, 0.6); s.material.transparent = true; s.material.opacity = 0.45; return s; });
   const plate = cyl(0.62, 0.42, 0.07, 0xf2f2f2, 0, -0.32), mug = (c, drink) => [cyl(0.3, 0.26, 0.6, c), cyl(0.27, 0.27, 0.02, drink, 0, 0.3), ring(0.16, 0.045, c, 0.36, 0, 0)];
   const seeds = (n, r, y, c, size) => Array.from({ length: n }, (_, i) => ball(size, c, Math.sin(i * 2.4) * r * Math.sqrt(i / n), y, Math.cos(i * 2.4) * r * Math.sqrt(i / n)));
+  const bowl = (c, soup) => [cyl(0.55, 0.32, 0.36, c, 0, -0.14), cyl(0.5, 0.5, 0.02, soup, 0, 0.04)];
+  const glass = (r0, r1, h, y = 0) => { const g = cyl(r0, r1, h, 0xdfeaf2, 0, y); g.material.transparent = true; g.material.opacity = 0.32; g.renderOrder = 2; return g; };
+  const goblet = (drink) => [cyl(0.24, 0.24, 0.03, 0xdfeaf2, 0, -0.42), cyl(0.03, 0.03, 0.34, 0xdfeaf2, 0, -0.24), cyl(0.29, 0.1, 0.36, drink, 0, 0.11), glass(0.29, 0.31, 0.2, 0.36), box(0.12, 0.12, 0.12, 0xf4fbff, -0.08, 0.28, 0.06), box(0.11, 0.11, 0.11, 0xf4fbff, 0.09, 0.27, -0.03)];
+  const shot = (drink) => [glass(0.19, 0.15, 0.5, -0.12), cyl(0.172, 0.142, 0.36, drink, 0, -0.15)], clove = () => [at(cyl(0.03, 0.03, 0.5, 0x7a4a24), 0.36, -0.3, 0.1, 0, 0.6, PI / 2)];
   return all(...({
     caj: () => [...mug(0xd8202f, 0xb5651d), box(0.1, 0.13, 0.02, 0xf4f4f4, -0.2, 0.02, 0.29), ...steam()],
     vino: () => [cyl(0.25, 0.2, 0.62, 0xd9e6ee), cyl(0.26, 0.215, 0.48, 0x7a1830, 0, -0.03), at(cyl(0.13, 0.13, 0.03, 0xff9d2e), 0.2, 0.33, 0.06, PI / 2, 0.4), cyl(0.025, 0.025, 0.5, 0x7a4a24, -0.06, 0.38, 0.05), ...steam()],
@@ -42,7 +46,30 @@ function dishModel(id) {
     krafna: () => { const icing = ring(0.29, 0.185, 0xff7ab8, 0, 0.035, 0, PI / 2), COL = [0xffd21f, 0x19b5e8, 0xf4f4f4, 0x7ac943]; return [plate, ring(0.29, 0.19, 0xd89a4e, 0, -0.05, 0, PI / 2), icing, ...Array.from({ length: 26 }, (_, i) => { const a = i * 2.4, r = 0.29 + Math.sin(i * 5) * 0.1; return at(box(0.05, 0.016, 0.016, COL[i % 4]), Math.sin(a) * r, 0.215 - Math.abs(r - 0.29) * 0.35, Math.cos(a) * r, 0, i); })]; },
     pizza: () => [cyl(0.68, 0.66, 0.05, 0xd89a4e, 0, -0.1), cyl(0.6, 0.6, 0.03, 0xd0452c, 0, -0.07), cyl(0.57, 0.57, 0.03, 0xffd873, 0, -0.055), ring(0.63, 0.05, 0xc98438, 0, -0.07, 0, PI / 2), ...Array.from({ length: 9 }, (_, i) => cyl(0.1, 0.1, 0.02, 0xc0392b, Math.sin(i * 2.4) * 0.45 * Math.sqrt((i + 0.5) / 9), -0.03, Math.cos(i * 2.4) * 0.45 * Math.sqrt((i + 0.5) / 9), 14)), ...Array.from({ length: 8 }, (_, i) => box(0.07, 0.012, 0.03, 0x3f8a3a, Math.sin(i * 1.9 + 1) * 0.36, -0.025, Math.cos(i * 1.9 + 1) * 0.36))],
     pregled: () => [box(0.95, 0.62, 0.36, 0xf4f4f4, 0, -0.05), box(0.14, 0.4, 0.02, 0xd8202f, 0, -0.05, 0.19), box(0.4, 0.14, 0.02, 0xd8202f, 0, -0.05, 0.19), at(ring(0.16, 0.035, 0x20242e), 0, 0.27, 0), box(0.97, 0.03, 0.38, 0xc9ccd4, 0, 0.08)],
-  }[id] || (() => [ball(0.3, 0xffffff)]))()).rotateX(id === 'pizza' ? 0.55 : 0.12);
+    kakao: () => [...mug(0xf4f4f4, 0x5a3520), ball(0.13, 0xfffaf0, -0.05, 0.33, 0.02), ball(0.1, 0xfffaf0, 0.09, 0.33, 0.06), ...steam()],
+    kava: () => [cyl(0.5, 0.36, 0.05, 0xf4f4f4, 0, -0.3), cyl(0.27, 0.17, 0.34, 0xf4f4f4, 0, -0.1), cyl(0.25, 0.25, 0.02, 0x3a2115, 0, 0.07), ring(0.1, 0.035, 0xf4f4f4, 0.29, -0.09), ...steam()],
+    bkava: () => [cyl(0.62, 0.62, 0.04, 0xb8722c, 0, -0.3), cyl(0.12, 0.2, 0.36, 0xc9823a, -0.2, -0.1), cyl(0.15, 0.12, 0.05, 0xc9823a, -0.2, 0.1), at(cyl(0.02, 0.028, 0.5, 0x8a4f1c), -0.44, 0.14, 0, 0, 0, 1.2), cyl(0.14, 0.1, 0.17, 0xf4f4f4, 0.24, -0.19, 0.08), cyl(0.125, 0.125, 0.01, 0x2c170d, 0.24, -0.1, 0.08), box(0.12, 0.09, 0.12, 0xffc9d8, 0.12, -0.23, 0.36), ...steam().map((o) => (o.position.x += 0.2, o))],
+    mlijeko: () => [glass(0.24, 0.2, 0.68), cyl(0.225, 0.19, 0.58, 0xfffdf6, 0, -0.03)],
+    knedle: () => [...bowl(0xf4f4f4, 0xd8b56a), ball(0.21, 0xe0c08a, -0.2, 0.06, 0.05), ball(0.21, 0xdcb97f, 0.2, 0.06, 0.05), ball(0.2, 0xe0c08a, 0, 0.06, -0.22), ...seeds(20, 0.4, 0.17, 0xb5473a, 0.028), ...seeds(17, 0.42, 0.13, 0x5f9b3c, 0.022), ...steam()],
+    schlutz: () => [plate, ...Array.from({ length: 6 }, (_, i) => { const h = cyl(0.2, 0.2, 0.07, i % 2 ? 0xe8cf8e : 0xdfc27a, Math.sin(i * 1.05) * 0.29, -0.24 + (i % 2) * 0.05, Math.cos(i * 1.05) * 0.26); h.scale.z = 0.62; h.rotation.y = i; return h; }), ...seeds(24, 0.42, -0.17, 0xfff3c4, 0.024), ...seeds(9, 0.4, -0.16, 0x5f9b3c, 0.022)],
+    smarn: () => [plate, ...Array.from({ length: 17 }, (_, i) => at(box(0.19, 0.08, 0.16, i % 3 ? 0xe8b860 : 0xc98438), Math.sin(i * 2.4) * 0.09 * Math.sqrt(i), -0.24 + (17 - i) * 0.012, Math.cos(i * 2.4) * 0.09 * Math.sqrt(i), 0.3 * Math.sin(i), i, 0.3)), ...seeds(26, 0.4, -0.04, 0xffffff, 0.02), cyl(0.15, 0.12, 0.13, 0xf4f4f4, 0.42, -0.22, 0.22), cyl(0.135, 0.135, 0.01, 0x7a1830, 0.42, -0.15, 0.22)],
+    strudla: () => [plate, ...[-0.16, 0.18].flatMap((x) => [box(0.27, 0.24, 0.42, 0xd89a4e, x, -0.17), box(0.2, 0.14, 0.43, 0xf0d9a0, x, -0.17, 0.005), ...[-0.05, 0.04].map((q) => ball(0.026, 0x4a2415, x + q, -0.17 + q, 0.22)), box(0.24, 0.02, 0.38, 0xfffaf0, x, -0.04)])],
+    cevapi: () => [plate, cyl(0.47, 0.47, 0.09, 0xe0ac62, -0.03, -0.24), ...Array.from({ length: 7 }, (_, i) => at(new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.26, 4, 12), m(i % 2 ? 0x6b3a20 : 0x7a4526)), -0.32 + (i % 4) * 0.17 + (i > 3 ? 0.08 : 0), i > 3 ? -0.03 : -0.14, 0.05, PI / 2 - 0.1, 0, 0.12)), ...Array.from({ length: 14 }, (_, i) => box(0.06, 0.04, 0.05, 0xfffaf0, 0.4 + Math.sin(i * 2.4) * 0.09, -0.24 + (i % 3) * 0.035, 0.2 + Math.cos(i * 2.4) * 0.09))],
+    corba: () => [...bowl(0xc7703a, 0xe0b04a), ...seeds(9, 0.38, 0.06, 0x8a5a3a, 0.055), ...seeds(12, 0.42, 0.06, 0xe8792c, 0.036), ...seeds(16, 0.44, 0.065, 0x5f9b3c, 0.02), ...steam()],
+    ustipci: () => [plate, ...Array.from({ length: 7 }, (_, i) => { const b = ball(0.17, i % 2 ? 0xd89a4e : 0xc98438, i < 5 ? Math.sin(i * 1.26) * 0.27 : (i - 5.5) * 0.24, i < 5 ? -0.19 : 0.0, i < 5 ? Math.cos(i * 1.26) * 0.25 : 0); b.scale.y = 0.8; return b; }), ball(0.13, 0xfffaf0, 0.45, -0.22, 0.2)],
+    ricet: () => [...bowl(0x7a5230, 0xc9a56a), ...seeds(48, 0.46, 0.05, 0xe6d3a0, 0.032), ...seeds(9, 0.4, 0.065, 0xe8792c, 0.045), ...seeds(8, 0.44, 0.07, 0xb5473a, 0.05), ...steam()],
+    jota: () => [...bowl(0x7a5230, 0xb8863c), ...seeds(18, 0.44, 0.06, 0x8a3a24, 0.048), ...Array.from({ length: 15 }, (_, i) => at(box(0.19, 0.016, 0.03, 0xe8d8a0), Math.sin(i * 2.4) * 0.3, 0.075, Math.cos(i * 2.4) * 0.3, 0, i * 1.7, 0)), ...steam()],
+    strukli: () => [plate, ...[-0.24, 0.02, 0.28].flatMap((x, i) => [at(cyl(0.17, 0.17, 0.2, 0xf0e2bc), x, -0.14, 0.02 - i * 0.03, PI / 2), at(ring(0.1, 0.022, 0xfffdf6), x, -0.14, 0.125 - i * 0.03), at(ring(0.045, 0.02, 0xfffdf6), x, -0.14, 0.125 - i * 0.03)]), ...seeds(22, 0.36, 0.035, 0xc98438, 0.024)],
+    gulas: () => [plate, cyl(0.46, 0.42, 0.04, 0x8a2f14, 0, -0.27), ...seeds(9, 0.26, -0.2, 0x5a2a16, 0.085).map((o) => (o.position.x -= 0.14, o)), ...Array.from({ length: 13 }, (_, i) => ball(0.065, 0xf0cf6a, 0.27 + Math.sin(i * 2.4) * 0.13, -0.22 + (i % 3) * 0.05, Math.cos(i * 2.4) * 0.16)), ...steam()],
+    pivo: () => [cyl(0.27, 0.25, 0.58, 0xe8a531, 0, -0.06), glass(0.29, 0.27, 0.72), cyl(0.27, 0.27, 0.12, 0xfffaf0, 0, 0.28), ...seeds(9, 0.22, 0.35, 0xfffaf0, 0.08), ring(0.17, 0.04, 0xe4edf2, 0.38, -0.02)],
+    hugo: () => [...goblet(0xdfeaa0), ...[0, 2.2, 4.3].map((a) => { const l = ball(0.075, 0x3f9b3c, Math.sin(a) * 0.1, 0.44, Math.cos(a) * 0.1); l.scale.set(1.2, 0.25, 0.8); l.rotation.set(0.4, a, 0.3); return l; }), at(cyl(0.13, 0.13, 0.025, 0xc8e05a), 0.24, 0.38, 0.05, PI / 2, 0.4)],
+    bombardino: () => [glass(0.24, 0.2, 0.58), cyl(0.225, 0.19, 0.4, 0xf0b93a, 0, -0.08), ball(0.17, 0xffffff, 0, 0.2), ball(0.12, 0xffffff, 0.05, 0.31), ball(0.07, 0xffffff, 0.02, 0.4), ...seeds(8, 0.1, 0.35, 0x7a4a24, 0.016)],
+    jager: () => [...mug(0x24583c, 0x8a3a14), at(cyl(0.13, 0.13, 0.03, 0xffd23f), 0.2, 0.33, 0.06, PI / 2, 0.4), ...steam()],
+    kuhana: () => [...shot(0xe0a040), ...steam().map((o) => (o.position.y -= 0.16, o)), ...clove()],
+    sljivovica: () => [...shot(0xe8cf7a), ball(0.13, 0x3a2358, 0.42, -0.26, 0.1), ball(0.13, 0x452a66, 0.3, -0.27, 0.32)],
+    borovnicevec: () => [...shot(0x4a1a4e), ...[[0.38, 0.12], [0.5, 0.2], [0.4, 0.32], [0.52, 0.02]].map(([x, z]) => ball(0.07, 0x2b3568, x, -0.31, z))],
+    medica: () => [...shot(0xf0b020), cyl(0.17, 0.15, 0.26, 0xe8a020, 0.44, -0.23, 0.05), cyl(0.18, 0.18, 0.06, 0xf4e6c0, 0.44, -0.08, 0.05)],
+  }[id] || (() => [ball(0.3, 0xffffff)]))()).rotateX(id === 'pizza' ? 0.55 : ['knedle', 'schlutz', 'smarn', 'cevapi', 'ustipci', 'corba', 'ricet', 'jota', 'gulas', 'strudla', 'bkava'].includes(id) ? 0.3 : 0.12);
 }
 
 function shoot(model, still) {

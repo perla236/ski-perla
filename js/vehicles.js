@@ -36,7 +36,7 @@ export class Vehicles {
   drop() {
     const { craft } = this; if (!craft) return;
     const p = this.player;
-    if (this.driving && this.rental) { const s = above({ pos: this.last }) < 1 ? this.last : landing(this.last.x, this.last.z) || this.last; this.rental.at = body(craft.kind, s.x, s.z, this.lastYaw); }
+    if (this.driving && this.rental && !craft.race) { const s = above({ pos: this.last }) < 1 ? this.last : landing(this.last.x, this.last.z) || this.last; this.rental.at = body(craft.kind, s.x, s.z, this.lastYaw); }
     if (craft.kind === 'taxi' && !this.host) this.finish();
     p.craft = null; p.riding = false; this.host = null;
   }
@@ -45,17 +45,21 @@ export class Vehicles {
   // ---- Renting
   rent(kind, stand) {
     const k = KINDS[kind], { profile } = this;
-    if (profile.money < k.price) return `Fali ti $${k.price - profile.money}.`;
+    if (profile.money < k.price) return `Fali ti ${k.price - profile.money} €.`;
     const back = refund(this.rental); this.rental = null;
     profile.money += back - k.price; this.rental = { kind, left: k.time, at: null, warned: false }; this.save();
     this.sit(kind, stand[kind].x, stand[kind].z, stand[kind].yaw);
-    this.message(k.short, `${time(k.time)} · −$${k.price}${back ? ` · vraćeno $${back}` : ''}`, 'good');
+    this.message(k.short, `${time(k.time)} · −${k.price} €${back ? ` · vraćeno ${back} €` : ''}`, 'good');
     return '';
   }
+  /** For the ski patrol: free, and as long as the shift lasts. */
+  lend(kind, at) { this.giveBack(); this.rental = { kind, left: Infinity, duty: true, at: null }; this.sit(kind, at.x, at.z, at.yaw); }
+  takeBack() { if (!this.rental?.duty) return; if (this.driving && this.craft.kind === 'heli' && above(this.player) > 1) { Object.assign(this.rental, { duty: false, left: 0.01, warned: true }); return; } this.rental = null; if (this.driving) this.out(); }
   extend() {
+    if (this.rental?.duty) return;
     const { rental: r, profile } = this, k = KINDS[r.kind];
-    if (profile.money < k.price) { this.message('NEMAŠ DOVOLJNO', `produženje stoji $${k.price}`, 'bad'); return; }
-    profile.money -= k.price; r.left += k.time; r.warned = false; this.save(); this.message('PRODUŽENO', `još ${time(r.left)} · −$${k.price}`, 'good');
+    if (profile.money < k.price) { this.message('NEMAŠ DOVOLJNO', `produženje stoji ${k.price} €`, 'bad'); return; }
+    profile.money -= k.price; r.left += k.time; r.warned = false; this.save(); this.message('PRODUŽENO', `još ${time(r.left)} · −${k.price} €`, 'good');
   }
   /** Gives it back; the unused part of the rent returns. */
   giveBack() {
@@ -106,6 +110,7 @@ export class Vehicles {
   /** What E does here: { text, go } or null. */
   offer() {
     const p = this.player, c = this.craft;
+    if (c?.race) return null;
     if (c) {
       const kind = KINDS[c.kind].name.toLowerCase();
       if (this.host) return (c.kind === 'sled' ? p.speed < 3 : above(p) < 6 && p.speed < 12) ? { text: above(p) > 1 ? 'iskoči' : 'siđi', go: () => this.out() } : null;
@@ -135,26 +140,26 @@ export class Vehicles {
     if (this.host) return;
     if (c.kind === 'taxi') { if (this.taxi.state === 'flying' && flyTo(p, dt, this.taxi.to)) this.arrived = true; else if (this.taxi.state !== 'flying') p.prev.copy(p.pos); return; }
     this.steer = keys.steer;
-    if (c.kind === 'sled') stepSled(p, dt, r?.left > 0 ? keys : { steer: keys.steer, fwd: false, back: true });
+    if (c.kind === 'sled') stepSled(p, dt, c.race || r?.left > 0 ? keys : { steer: keys.steer, fwd: false, back: true });
     else if (r?.left > 0) stepHeli(p, dt, keys);
     else if (r) { r.end ??= landing(p.pos.x, p.pos.z, { reach: 600 }) || { x: p.pos.x, z: p.pos.z }; if (flyTo(p, dt, r.end)) r.done = true; }
   }
   update(dt) {
     const p = this.player, r = this.rental, t = this.taxi;
     this.wait = Math.max(0, this.wait - dt);
-    if (this.driving && !r) this.out(); // given back while sitting in it
+    if (this.driving && !r && !this.craft.race) this.out(); // given back while sitting in it
     if (r) {
       r.left -= dt;
-      if (r.left < WARN && !r.warned && r.left > 0) { r.warned = true; this.message('JOŠ 30 SEKUNDI', `V produžuje, $${KINDS[r.kind].price}`, 'warn'); }
+      if (r.left < WARN && !r.warned && r.left > 0) { r.warned = true; this.message('JOŠ 30 SEKUNDI', `V produžuje, ${KINDS[r.kind].price} €`, 'warn'); }
       if (r.left <= 0) {
-        if (!this.driving) { this.rental = null; this.message('NAJAM ISTEKAO', KINDS[r.kind].name, 'warn'); }
+        if (!this.driving || this.craft.race) { this.rental = null; this.message('NAJAM ISTEKAO', KINDS[r.kind].name, 'warn'); }
         else if (!r.told) { r.told = true; this.message('NAJAM ISTEKAO', r.kind === 'heli' ? 'pilot preuzima i slijeće' : 'sanjke staju', 'warn'); }
         else if (r.kind === 'sled' ? p.speed < 1 && !p.craft.air : r.done || !p.craft.air) { this.out(); this.rental = null; }
       }
     }
     if (t) {
       if (t.state === 'coming') { this.carry = Math.min(0.1, (this.carry || 0) + dt); for (; this.carry > 1 / 60; this.carry -= 1 / 60) if (flyTo(t.cab, 1 / 60, t.here, 45)) { t.state = 'waiting'; t.left = 60; this.say('Heli taxi čeka. Priđi i uđi.'); break; } }
-      else if (t.state === 'waiting') { if ((t.left -= dt) < 0) { this.finish(); this.message('TAXI JE OTIŠAO', 'nisi ušao na vrijeme', 'warn'); } }
+      else if (t.state === 'waiting') { if ((t.left -= dt) < 0) { this.finish(); this.message('TAXI JE OTIŠAO', 'nitko nije ušao na vrijeme', 'warn'); } }
       else if (t.state === 'boarded') { if ((t.left -= dt) < 0) t.state = 'flying'; }
       else if (this.arrived) { this.arrived = false; this.out(); this.message('STIGAO SI', t.name, 'good'); }
     }
@@ -197,5 +202,5 @@ export class Vehicles {
   /** My own vehicles for the maps. */
   marks() { const r = this.rental, t = this.taxi, o = []; if (r?.at) o.push({ x: r.at.pos.x, z: r.at.pos.z, name: 'tvoje vozilo' }); if (t?.state === 'waiting') o.push({ x: t.cab.pos.x, z: t.cab.pos.z, name: 'heli taxi' }); return o; }
   /** Line for the screen, or null. */
-  text() { const c = this.craft; if (!c) return null; return KINDS[c.kind].short + (this.host ? ` · ${this.host.peer.nick}` : c.kind === 'taxi' ? '' : ` · ${time(Math.max(0, this.rental?.left || 0))}`); }
+  text() { const c = this.craft; if (!c) return null; return KINDS[c.kind].short + (this.host ? ` · ${this.host.peer.nick}` : c.kind === 'taxi' || c.race ? '' : this.rental?.duty ? ' · SKI POMOĆ' : ` · ${time(Math.max(0, this.rental?.left || 0))}`); }
 }

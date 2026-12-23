@@ -13,7 +13,7 @@ export class Label {
     if (text === this.text) return;
     this.text = text;
     const g = this.canvas.getContext('2d');
-    g.clearRect(0, 0, 512, 96); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.raw = kind === 'nick' || this.raw; g.clearRect(0, 0, 512, 96); g.textAlign = 'center'; g.textBaseline = 'middle';
     if (kind === 'nick') {
       g.font = '58px Impact, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#0c0e1d'; g.fillStyle = '#ffc531';
       g.strokeText(text, 256, 50, 480); g.fillText(text, 256, 50, 480);
