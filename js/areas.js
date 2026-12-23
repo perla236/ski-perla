@@ -79,7 +79,77 @@ export const AREAS = [
     base: [['SKI & BOARD SHOP', '#19e0ff', -110], ['AMBULANTA', '#ff4b4b', -170], ['RIBIČ', '#ff9d2e', 180]],
     clearings: [[-330, 330, -1230, -960], [-300, 300, 1000, 1095]],
   },
+  // Nassfeld and Sillian: numbers, names, grades and who lies next to whom come from the real trail maps
+  // (map data © OpenStreetMap contributors), turned so that downhill is south, straightened and shrunk.
+  {
+    id: 'nassfeld', name: 'NASSFELD', peak: 'MADRITSCHEN', frame: [-1500, 6460, 0], polys: [[[-1400, -1630], [-1400, 250], [-450, 1360], [450, 1360], [1400, 250], [1400, -1630]], [[-450, 1250], [-450, 1490], [450, 1490], [450, 1250]]], start: [300, -1400], finish: 1360,
+    V: [-1400, -700, 0, 690, 1360], H: [640, 480, 320, 165, 0],
+    runs: [
+      run('carnia', 80, 'CARNIA', 'najduža, sve do Tröpolacha', 'red', 23, ['even', 'steps', 'even', 'soft'], [[-1400, 1230], [-1050, 1270], [-700, 1240], [-350, 1150], [0, 1040], [350, 880], [690, 640], [1050, 330], [1360, 120]], { H: [655, 490, 320, 165, 0] }),
+      run('leitern', 51, 'LEITERN', 'preko Sonnleitna u dolinu', 'red', 22, ['double', 'even', 'steps', 'double'], [[-1400, 390], [-1050, 340], [-700, 330], [-350, 300], [0, 270], [350, 230], [690, 180], [1050, 60], [1360, -20]]),
+      run('trogkofel', 75, 'TROGKOFEL', 'najteža, 600 metara pada', 'black', 19, ['wall', 'cup', 'even', 'even'], [[-1400, 1010], [-1050, 1060], [-700, 1000], [-350, 900], [0, 870], [340, 0]], { to: 'carnia', H: [670, 490, 320, 165, 0] }),
+      run('schnittlauch', 70, 'SCHNITTLAUCHKOFEL', 'dugi luk do Rastla', 'red', 21, ['late', 'double', 'even', 'even'], [[-1400, 840], [-1050, 830], [-700, 790], [-350, 750], [150, 0]], { to: 'trogkofel', H: [660, 485, 320, 165, 0] }),
+      run('scheibel', 63, 'SCHEIBELBODEN', 'brza ispod grebena', 'red', 21, ['double', 'steps', 'even', 'even'], [[-1400, 560], [-1050, 640], [-700, 600], [-350, 530], [0, 460], [330, 0]], { to: 'leitern' }),
+      run('hohe', 62, 'HOHE HÖHE', 'neuređena, puna grba', 'black', 15, ['cup', 'even', 'even', 'even'], [[-1270, 0], [-1000, 480], [-750, 460], [-470, 0]], { from: 'scheibel', to: 'scheibel' }),
+      run('tressdorfer', 50, 'TRESSDORFER ALM', 'od vrha do planine', 'red', 23, ['steps', 'even', 'late', 'even'], [[-1400, 250], [-1050, 170], [-700, 175], [-350, 130], [0, 90], [300, 110], [600, 0]], { to: 'leitern' }),
+      run('troegl', 40, 'TRÖGL', 'do Sonnenalpe', 'red', 22, ['even', 'double', 'late', 'even'], [[-1400, 130], [-1050, 10], [-700, -20], [-350, -70], [-20, -90], [260, 0]], { to: 'tressdorfer' }),
+      run('fis', 1, 'FIS', 'utrka s Gartnerkofela', 'red', 22, ['late', 'double', 'even', 'even'], [[-1400, -980], [-1050, -960], [-700, -900], [-350, -810], [0, -640], [280, -380], [560, 0]], { to: 'leitern', H: [630, 480, 320, 165, 0] }),
+      run('laerchen', 23, 'LÄRCHENBODEN', 'lagana, kroz ariše', 'red', 23, ['soft', 'steps', 'even', 'even'], [[-1400, 10], [-1050, -150], [-700, -200], [-350, -240], [0, -330], [330, 0]], { to: 'fis' }),
+      run('familien', 4, 'FAMILIEN', 'široka i mirna', 'blue', 26, ['soft', 'even', 'even', 'even'], [[-1400, -850], [-1050, -770], [-700, -690], [-350, -590], [120, 0]], { to: 'laerchen', H: [620, 475, 320, 165, 0] }),
+      run('wulfenia', 2, 'WULFENIA', 'uz vučnicu, za početnike', 'blue', 21, ['even', 'soft', 'even', 'even'], [[-830, 0], [-600, -385], [-420, -370], [-170, 0]], { from: 'familien', to: 'familien' }),
+      run('watschiger', 3, 'WATSCHIGER ALM', 'kratka i strma', 'red', 19, ['even', 'late', 'even', 'even'], [[-990, 0], [-740, -1070], [-480, -1010], [-190, 0]], { from: 'fis', to: 'fis' }),
+      run('garnitzen', 7, 'GARNITZEN', 'iza Gartnerkofela', 'red', 21, ['steps', 'even', 'even', 'even'], [[-1400, -1130], [-1050, -1230], [-700, -1250], [-350, -1160], [0, -930], [260, 0]], { to: 'fis', H: [630, 480, 320, 165, 0] }),
+      run('slalom', 81, 'SLALOM', 'zadnji zid iznad sela', 'red', 19, ['even', 'even', 'even', 'double'], [[780, 0], [1000, -90], [1200, -150], [1360, -130]], { from: 'leitern' }),
+    ],
+    lifts: [
+      { name: 'MILLENNIUM I', kind: 'gondola', a: [55, 1410], b: [290, 745] },
+      { name: 'MILLENNIUM II', kind: 'gondola', a: [330, 640], b: [195, 40] },
+      { name: 'MILLENNIUM III', kind: 'gondola', a: [185, -60], b: [320, -1445] },
+      { name: 'TROGKOFEL', kind: 'gondola', a: [955, 20], b: [1120, -1445] },
+      { name: 'GARTNERKOFEL', kind: 'gondola', a: [-500, 60], b: [-915, -1445] },
+      { name: 'TRÖGL', kind: 'chair', a: [5, 40], b: [190, -1445] },
+      { name: 'MADRITSCHEN', kind: 'chair', a: [-210, 40], b: [70, -1445] },
+      { name: 'SONNLEITN', kind: 'chair', a: [420, 610], b: [400, -640] },
+      { name: 'RUDNIGSATTEL', kind: 'chair', a: [620, -60], b: [700, -1445] },
+      { name: 'LA PRIMA', kind: 'chair', a: [-1090, 60], b: [-1230, -1445] },
+      { name: 'WATSCHIGER ALM', kind: 'tbar', a: [-478, -290], b: [-530, -665] },
+      { name: 'KANONENROHR', kind: 'tbar', a: [-155, -330], b: [-90, -830] },
+      { name: 'BABYLIFT', kind: 'plate', a: [-270, 1330], b: [-290, 1150] },
+    ],
+    huts: [['laerchen', -60, 1, 'KOFELALM', '#ff9d2e'], ['tressdorfer', -90, 1, 'TRESSDORFER ALM', '#ffd23f'], ['fis', -30, -1, 'GARNITZENALM', '#7dff6b'], ['trogkofel', -150, -1, 'RASTL', '#ff4f9a'], ['leitern', 640, -1, 'SCHLANITZER ALM', '#19e0ff'], ['familien', -420, 1, 'WATSCHIGER ALM', '#ff9d2e']],
+    base: [['SKI & BOARD SHOP', '#19e0ff', -180], ['AMBULANTA', '#ff4b4b', 150], ['GAILTALER STUBE', '#ff9d2e', 200]],
+    clearings: [[-1400, 1400, -1630, -1365], [-450, 450, 1360, 1485]],
+  },
+  {
+    id: 'sillian', name: 'SILLIAN', peak: 'THURNTALER', frame: [1150, 6790, 0], polys: [[[-900, -1330], [-900, 0], [-400, 1030], [400, 1030], [900, 0], [900, -1330]], [[-400, 930], [-400, 1160], [400, 1160], [400, 930]]], start: [80, -1100], finish: 1030,
+    V: [-1100, -480, 90, 1030], H: [655, 470, 300, 6],
+    runs: [
+      run('talabfahrt', 1, 'TALABFAHRT', 'skoro pet kilometara do Silliana', 'red', 22, ['even', 'steps', 'double'], [[-1100, -300], [-800, -420], [-480, -390], [-200, -440], [90, -360], [400, -420], [700, -270], [1030, -110]]),
+      run('gipfel', 5, 'GIPFEL', 's vrha Thurntalera', 'red', 23, ['double', 'even', 'steps'], [[-1100, 180], [-800, 270], [-480, 330], [-200, 330], [90, 240], [400, 110], [700, 50], [1030, 20]]),
+      run('kamm', 11, 'KAMM', 'uska, po hrptu', 'black', 17, ['even', 'cup', 'even'], [[-600, 0], [-350, -590], [-100, -620], [170, 0]], { from: 'talabfahrt', to: 'talabfahrt' }),
+      run('familie', 3, 'FAMILIENABFAHRT', 'mirna vijuga', 'blue', 24, ['soft', 'even', 'even'], [[-1100, -140], [-800, -210], [-480, -212], [-200, -205], [75, 0]], { to: 'talabfahrt' }),
+      run('gadein', 2, 'GADEIN', 'uz vučnicu', 'red', 19, ['even', 'even', 'even'], [[-850, 0], [-600, -28], [-400, -20], [-130, 0]], { from: 'familie', to: 'familie' }),
+      run('skiweg', 8, 'SKIWEG', 'široki put kroz šumu', 'blue', 18, ['even', 'steps', 'soft'], [[-290, 0], [-60, -60], [180, -40], [420, -110], [660, 0]], { from: 'familie', to: 'talabfahrt' }),
+      run('thurntaler', 4, 'THURNTALER', 'brza i valovita', 'red', 22, ['steps', 'double', 'even'], [[-1100, 10], [-800, 70], [-480, 100], [-200, 110], [160, 0]], { to: 'gipfel' }),
+      run('gipfel2', 51, 'GIPFEL II', 'sunčana strana', 'red', 20, ['late', 'even', 'even'], [[-1100, 350], [-800, 500], [-480, 560], [-200, 500], [40, 0]], { to: 'gipfel', H: [645, 470, 300, 6] }),
+      run('ausser', 6, 'AUSSERVILLGRATEN', 'druga strana planine', 'red', 21, ['even', 'even', 'double'], [[-290, 0], [0, 610], [300, 560], [600, 370], [850, 230], [1030, 170]], { from: 'gipfel2' }),
+      run('dorf', 7, 'SKIROUTE DORF', 'neuređena, kroz šumu', 'black', 16, ['even', 'even', 'double'], [[250, 0], [430, 670], [620, 540], [870, 0]], { from: 'ausser', to: 'ausser' }),
+    ],
+    lifts: [
+      { name: 'THURNTALER I', kind: 'gondola', a: [-50, 1080], b: [-230, 330] },
+      { name: 'THURNTALER II', kind: 'gondola', a: [-170, 170], b: [30, -560] },
+      { name: 'THURNTALER 6ER', kind: 'chair', a: [220, -170], b: [95, -1145] },
+      { name: 'GADEIN', kind: 'chair', a: [-320, -120], b: [-220, -1145] },
+      { name: 'AUSSERVILLGRATEN', kind: 'chair', a: [270, 1080], b: [430, -330] },
+      { name: 'GADEIN II', kind: 'tbar', a: [-128, -310], b: [-112, -640] },
+      { name: 'ÜBUNGSLIFT', kind: 'plate', a: [-270, 1010], b: [-340, 850] },
+    ],
+    huts: [['familie', -560, -1, 'GADEIN', '#ff9d2e'], ['gipfel', -230, 1, 'THURNTALER RAST', '#ffd23f'], ['ausser', 420, 1, 'PISTENTREFF', '#ff4f9a'], ['talabfahrt', 330, -1, 'MITTELSTATION', '#7dff6b']],
+    base: [['SKI & BOARD SHOP', '#19e0ff', -190], ['AMBULANTA', '#ff4b4b', 130], ['SILLIANER STUBE', '#ff9d2e', 190]],
+    clearings: [[-520, 620, -1330, -1065], [-400, 400, 1030, 1155]],
+  },
 ];
+export const DRAGS = ['tbar', 'plate']; // lifts that pull people over the snow
 
 /** Gondolas from mountain to mountain; people ride them both ways. World coordinates or [area, u, v]. */
 export const BRIDGES = [
@@ -87,15 +157,18 @@ export const BRIDGES = [
   { name: 'KRVAVEC – KRONPLATZ', a: [null, 648, -760], b: ['krvavec', -1225, -640] },
   { name: 'JAHORINA – VOGEL', a: ['jahorina', -1170, -640], b: ['vogel', 850, -150] },
   { name: 'KRVAVEC – VOGEL', a: ['krvavec', 1235, -640], b: ['vogel', -720, -450] },
+  { name: 'VOGEL – NASSFELD', a: ['vogel', 130, -1130], b: ['nassfeld', 560, -1540] },
+  { name: 'NASSFELD – SILLIAN', a: ['nassfeld', 1365, -1180], b: ['sillian', -620, -1000] },
 ];
 /** Frozen lake between the village and Vogel. */
 export const LAKE = { x: 40, z: 1880, rx: 270, rz: 135, h: -7 };
 /** Tracks across the shared valley: x, z, x, z, half width. */
-export const VALLEY = [[-890, 1500, -330, 1469, 14], [890, 1500, 250, 1469, 14], [-90, 2170, -290, 1960, 12], [-290, 1960, -200, 1570, 12]];
+export const VALLEY = [[-890, 1500, -330, 1469, 14], [890, 1500, 250, 1469, 14], [-90, 2170, -290, 1960, 12], [-290, 1960, -200, 1570, 12], [-1060, 7885, 760, 7885, 14]];
 /** Freeride country in the corners. */
 export const WILDS = [
   { name: 'FREERIDE ŠUMA', x0: -3200, x1: -690, z0: -1700, z1: 1100 }, { name: 'DIVLJA KOTLINA', x0: 690, x1: 3200, z0: -1700, z1: 1100 },
   { name: 'OLIMPIJSKA ŠUMA', x0: -3200, x1: -450, z0: 1900, z1: 4500 }, { name: 'LAVINSKI ŽLIJEB', x0: 450, x1: 3200, z0: 1900, z1: 4500 },
+  { name: 'KARNIJSKI GREBEN', x0: 2050, x1: 3200, z0: 4500, z1: 8100 },
 ];
 /** Packed tracks cut through the forest for the mass races: half width, then u, v of each corner in the frame of the mountain (null: Kronplatz, which is the world). */
 export const TRACKS = {
@@ -109,5 +182,7 @@ export const TRACKS = {
   jahField: [null, 4.5, [-770, 1494], [-640, 1545], [-480, 1650], [-330, 1770], [-215, 1850]],
   krvForest: ['krvavec', 4, [-198, -650], [-110, -470], [-20, -320], [62, -130]],
   krvField: [null, 4.5, [770, 1494], [640, 1545], [480, 1650], [350, 1750], [240, 1820]],
+  nasLink: ['nassfeld', 10, [338, -985], [385, -920], [470, -860], [605, -770]], silLink: ['sillian', 10, [282, -755], [350, -695], [440, -645], [556, -580]],
+  nasForest: ['nassfeld', 4, [338, -945], [392, -760], [450, -560], [506, -400], [522, -310]], silForest: ['sillian', 4, [350, -695], [390, -600], [418, -500], [400, -330], [384, -170], [345, -60], [262, 30]],
   vogWall: ['vogel', 4.5, [392, 372], [372, 520], [345, 670], [308, 800]],
 };

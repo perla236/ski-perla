@@ -8,11 +8,12 @@ import { HELMETS, MANE, PATTERNS, bake, buildParts, crowdPieces, isWoman, sizes 
 import { bodyMaterial } from './surfaces.js';
 import { Ragdoll } from './ragdoll.js';
 import { randomLook, DEFAULT_LOOK } from './profile.js';
-import { runs, runById, nearestRun, areaAt, kickers, featureAt, mulberry32, clamp, surfaceHeight } from './world.js';
-import { lifts, onSeat } from './lifts.js';
+import { runs, runById, nearestRun, areaAt, kickers, featureAt, mulberry32, clamp, surfaceHeight, getTerrainHeight, surfaceNormal } from './world.js';
+import { lifts, onSeat, crowdOn } from './lifts.js';
 import { seats, hangouts, STREET } from './places.js';
 import { PHYS } from './config.js';
 import { drawSeated, drawRide } from './garage.js';
+import { sendFirst } from './fast.js';
 
 // Beyond FAR nobody can be seen, so riders there only advance along their run.
 const FAR = 400, VIEW = 330, SEATED_VIEW = 150, COMPANY = 10, MAX = 110;
@@ -206,6 +207,7 @@ class Bodies {
     m.frustumCulled = false; m.castShadow = this.level > 0; m.count = 0; m.visible = false;
     m.setColorAt(0, new THREE.Color());
     m.geometry.setAttribute('tintB', m.tintB = new THREE.InstancedBufferAttribute(new Float32Array(this.most * per * 3), 3));
+    m.worn = new Int32Array(this.most * per * 2).fill(-1); m.fresh = 0; // colours sent last, and how many of them are new
     this.sets[name] = m; this.scene.add(m); return m;
   }
   /** Makes one piece nobody has worn yet; false when there is none left. */
@@ -217,7 +219,8 @@ class Bodies {
     part.updateMatrix();
     M.copy(part.matrix);
     if (scale !== 1) M.premultiply(S1.makeScale(scale, scale, scale).setPosition(base.x * (1 - scale), base.y * (1 - scale), base.z * (1 - scale)));
-    m.setMatrixAt(m.count, M); m.setColorAt(m.count, C.setHex(color)); C.setHex(second).toArray(m.tintB.array, m.count * 3); m.count++;
+    m.setMatrixAt(m.count, M); const i = m.count++, w = m.worn;
+    if (w[i * 2] !== color || w[i * 2 + 1] !== second) { w[i * 2] = color; w[i * 2 + 1] = second; m.setColorAt(i, C.setHex(color)); C.setHex(second).toArray(m.tintB.array, i * 3); m.fresh = i + 1; }
   }
   draw(o, base) {
     const P = o.rider.parts, k = o.rider.look, s = o.scale, her = isWoman(k), { wide, arm, leg, head } = sizes(k), H = P.head, hat = k.head !== 'hair';
@@ -245,7 +248,8 @@ class Bodies {
   end() {
     for (const k in this.sets) {
       const m = this.sets[k]; m.visible = m.count > 0;
-      if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.tintB.needsUpdate = true; }
+      if (!m.count) continue;
+      sendFirst(m.instanceMatrix, m.count); if (m.fresh) { sendFirst(m.instanceColor, m.fresh, true); sendFirst(m.tintB, m.fresh, true); m.fresh = 0; }
     }
   }
 }
@@ -275,7 +279,7 @@ export class Crowd {
     for (const h of hangouts) if (rnd() < 0.8) this.still.push(new Bystander(h.x, h.z, h.yaw, 'stand'));
     for (const s of seats) if (rnd() < 0.42) { const b = new Bystander(s.x, s.z, s.yaw, 'sit'); b.drop = -s.up; this.still.push(b); }
     // A short queue at every lift.
-    for (const l of lifts) for (let i = 0; i < 3; i++) { const q = l.point(-1 - i * 1.7, 5 + rnd() * 0.8), b = new Bystander(q.x, q.z, l.yaw, 'stand'); b.noGear = false; b.p.onFoot = false; b.p.placeAt(q.x, q.z); b.p.yaw = l.yaw; this.still.push(b); }
+    for (const l of lifts) for (let i = 0; i < 3; i++) { const q = l.point(-1 - i * 1.7, (l.drag ? 2.6 : 5) + rnd() * 0.8), b = new Bystander(q.x, q.z, l.yaw, 'stand'); b.noGear = false; b.p.onFoot = false; b.p.placeAt(q.x, q.z); b.p.yaw = l.yaw; this.still.push(b); }
     // Little groups deciding where to go, at the top of every lift and by the summit sign.
     for (const [x, z] of [...lifts.map((l) => { const q = l.point(l.L + 1, 17); return [q.x, q.z]; }), [30, -1428], [-24, -1440]]) {
       const n = 2 + Math.floor(rnd() * 3);
@@ -379,7 +383,8 @@ export class Crowd {
   /** Whether those right beside you get the finest bodies. */
   rich = false;
 
-  draw(dt, cam, forward) {
+  /** cast: people from a replay, [{ key, rider, base }], drawn instead of those riding now */
+  draw(dt, cam, forward, cast = null) {
     const { close, distant } = this, G = PHYS.gravity;
     close.begin(); distant.begin(); this.beside.begin(); this.near1 = this.near2 = 0;
     // Where seen() left off, rel is the way from the camera.
@@ -390,7 +395,9 @@ export class Crowd {
       return d < range && (d < 14 || rel.dot(forward) > d * 0.25);
     };
     this.shouts.length = 0;
-    for (const n of this.pack ? [...this.pack.bots, ...this.npcs] : this.npcs) {
+    this.shot = (this.shot || 0) + 1;
+    if (cast) for (const { key, base: b } of cast) { if (seen(b, VIEW)) { base.copy(b); this.body(key); } }
+    else for (const n of this.pack ? [...this.pack.bots, ...this.npcs] : this.npcs) {
       const { p, rider } = n;
       base.lerpVectors(p.prev, p.pos, this.acc * 60);
       if (n.ragdoll) rider.animateCrash(dt, n.ragdoll, G);
@@ -399,8 +406,9 @@ export class Crowd {
         const sitting = n.rest > 1 && p.speed < 0.5 && p.mode === 'ground', mode = p.mode; // the pose is in rider.js
         p.resting = sitting;
         if (mode === 'drive') drawSeated(rider, dt, p, base, G); else if (mode !== 'crash') rider.animate(dt, p, base, G);
-      } else continue;
-      if (!seen(p.pos, VIEW)) continue;
+      } else if (rel.lengthSq() < 1600 && p.mode !== 'crash' && p.mode !== 'drive') rider.animate(dt, p, base, G); // behind the camera, but a replay may look that way
+      else continue;
+      n.shot = this.shot; if (!seen(p.pos, VIEW)) continue;
       this.body(n);
       this.shout(n);
     }
@@ -416,6 +424,12 @@ export class Crowd {
     this.shouts.sort((a, b) => a.d - b.d);
   }
 
+  /** Those around a place whose bodies are up to date, nearest first, for the replay. */
+  around(at, most) {
+    const out = []; for (const n of this.pack ? [...this.pack.bots, ...this.npcs] : this.npcs) if (n.shot === this.shot) { const d = n.p.pos.distanceTo(at); if (d < 80) out.push([d, n]); }
+    return out.sort((a, b) => a[0] - b[0]).slice(0, most).map(([, n]) => ({ key: n, rider: n.rider, base: n.p.pos }));
+  }
+
   shout(o) {
     const h = o.rider.joints.head, d = rel.length(); // rel was set by the visibility check
     if (o.bubble && d < 60) this.shouts.push({ text: o.bubble.text, d, x: h.x, y: h.y + 0.25, z: h.z });
@@ -425,15 +439,16 @@ export class Crowd {
   drawSitters(dt, seen, G, cam) {
     const at = {};
     lifts.forEach((l, li) => {
-      for (let i = 0; i < l.count; i++) {
+      if (l.drag) l.taken = new Set(this.taken.filter((c) => c.lift === l).map((c) => c.chair));
+      for (const i of l.chairsNear(cam.x, cam.z, SEATED_VIEW)) {
         const mix = Math.imul(i + 1, 2654435761 + li * 97) >>> 0;
-        if (mix % 100 > 55 || this.taken.some((c) => c.chair === i && c.lift === l)) continue;
+        if (!crowdOn(li, i) || this.taken.some((c) => c.chair === i && c.lift === l)) continue;
         l.at(l.chair(i), at);
         onSeat(l, at, 0, view);
         // Uphill side only; nobody rides back down.
         const up = ((l.chair(i) % l.loop) + l.loop) % l.loop;
         if (up < 6 || up > l.L - 5 || !seen(view, SEATED_VIEW)) continue;
-        const pair = mix % 7 < 4 ? [-0.45, 0.45] : [0];
+        const pair = mix % 7 < 4 && l.kind !== 'plate' ? [-0.45, 0.45] : [0];
         pair.forEach((side, k) => {
           const id = li * 1000 + i * 2 + k;
           let s = this.sitters.get(id);
@@ -443,8 +458,9 @@ export class Crowd {
             s.rider.dress(rnd() < 0.4 ? 'board' : 'ski', lookFor({})); rnd = keep;
             this.sitters.set(id, s);
           }
-          s.p.yaw = at.yaw;
+          s.p.yaw = at.yaw; s.p.tow = l.drag;
           base.copy(view).addScaledVector(rel.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)), side);
+          if (l.drag) { base.y = getTerrainHeight(base.x, base.z); surfaceNormal(base.x, base.z, s.p.up); }
           drawRide(s.rider, dt, s.p, base, G, l.kind === 'gondola'); rel.copy(base).sub(cam); this.body(s);
         });
       }

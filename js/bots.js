@@ -3,7 +3,7 @@
 import { Npc, seeded } from './crowd.js';
 import { wrapAngle } from './physics.js';
 import { stepSled } from './craft.js';
-import { features, featureAt, clamp, surfaceHeight, surfaceNormal, mulberry32 } from './world.js';
+import { WORLD, features, featureAt, clamp, surfaceHeight, surfaceNormal, mulberry32 } from './world.js';
 import { FIELD, Tracker, botSpot, nearest, wayOf } from './mass.js';
 import { Timeline } from './net.js';
 
@@ -218,7 +218,7 @@ export class BotPack {
     for (let n = 0; n < m.b.length / ROW; n++) {
       const [code, x, y, z, vx, vy, vz, yaw, s, time] = m.b.slice(n * ROW, n * ROW + ROW), b = this.all[n], v = (q) => clamp(q, -80, 80), mode = MODES[code >> 2], gear = GEARS[code & 3];
       if (!mode || !gear) continue;
-      b.line.add({ t: m.t, mode, gear, n: [clamp(x, -3200, 3200), clamp(y, -300, 1500), clamp(z, -1700, 4500), v(vx), v(vy), v(vz), 0, 1, 0, yaw % 100, 0, 0, 0] }, now);
+      b.line.add({ t: m.t, mode, gear, n: [clamp(x, -3200, 3200), clamp(y, -300, 1500), clamp(z, WORLD.minZ, WORLD.maxZ), v(vx), v(vy), v(vz), 0, 1, 0, yaw % 100, 0, 0, 0] }, now);
       b.tracker.jump(clamp(s, 0, this.course.length)); if (time >= this.course.least && time < 3600) b.time = time;
     }
   }

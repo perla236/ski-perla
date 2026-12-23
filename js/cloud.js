@@ -14,7 +14,7 @@ export class Cloud {
       m = await r.json();
     } catch { m = null; }
     if (!m || typeof m !== 'object') throw Object.assign(new Error(OFFLINE), { code: 'net' });
-    if (!m.ok && !['none', 'old'].includes(m.code)) throw Object.assign(new Error(SAY[m.code] || OFFLINE), { code: SAY[m.code] ? m.code : 'net' });
+    if (!m.ok && !['none', 'old'].includes(m.code)) throw Object.assign(new Error(SAY[m.code] || OFFLINE), { code: SAY[m.code] ? m.code : 'net', said: m.code });
     return m;
   }
 }

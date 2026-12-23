@@ -100,7 +100,7 @@ export class Atmosphere {
     set(this.halo.material.color, s.sunColor); this.halo.material.opacity = 0.2 * clear; this.halo.visible = this.sun.visible;
     this.moon.material.color.setHex(0xe8eeff); this.moon.material.opacity = s.night * clear; this.moon.visible = this.moon.material.opacity > 0.02;
     this.stars.material.opacity = s.night * clear; this.stars.visible = this.moon.visible;
-    this.pool.visible = this.glow.visible = s.lamps > 0.02;
+    this.glow.visible = s.lamps > 0.02; this.pool.visible = s.lamps > 0.02 && s.night > 0.004;
     this.pool.color.setScalar(s.night * (1 - 0.5 * s.cloud)); this.glow.material.opacity = s.lamps * (1 - 0.45 * this.weather.fog);
     const bright = s.level * 0.85 + 0.15;
     effects?.tint(bright); this.snow.material.color.setScalar(0.4 + 0.6 * bright);

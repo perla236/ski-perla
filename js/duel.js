@@ -22,11 +22,11 @@ const HOW = { speed: 'što brže kroz radar', sprint: 'tko prvi dođe do cilja' 
 const NAMES = ['Zvonko', 'Baka Mara', 'Turbo Tin', 'Ledo', 'Medo', 'Kika', 'Tvrdi', 'Cobra', 'Vjeverica', 'Lavina', 'Tetka', 'Bura'];
 
 const spot = (id, v) => { const p = runById[id].at(v); return { x: p.x, z: p.z, yaw: p.yaw }; };
-const JAMS = [{ place: 'SNOWPARK', from: { x: PARK.x + 17, z: 62, yaw: 0 } }, { place: 'SNOWPARK', from: { x: PARK.x + 17, z: 62, yaw: 0 } }, ...[['PANORAMA', 'panorama', -1270], ['ORLOVE GLAVE', 'orlove', -900], ['GOSPINCA', 'gospinca', -620]].map(([place, id, v]) => ({ place, run: runById[id], v, from: spot(id, v) }))];
+const JAMS = [{ place: 'SNOWPARK', from: { x: PARK.x + 17, z: 62, yaw: 0 } }, { place: 'SNOWPARK', from: { x: PARK.x + 17, z: 62, yaw: 0 } }, ...[['PANORAMA', 'panorama', -1270], ['ORLOVE GLAVE', 'orlove', -900], ['GOSPINCA', 'gospinca', -620], ['WATSCHIGER ALM', 'familien', -1330], ['THURNTALER', 'gipfel', -1000]].map(([place, id, v]) => ({ place, run: runById[id], v, from: spot(id, v) }))];
 // run, start, trap, and what a good straight run gives in km/h
-const TRAPS = [['sylvester', -430, -70, 136], ['rajska', -760, -440, 140], ['skocine', -40, 280, 142], ['graben', -800, -500, 117], ['ogorjelica2', -20, 270, 146]];
+const TRAPS = [['sylvester', -430, -70, 136], ['rajska', -760, -440, 140], ['skocine', -40, 280, 142], ['graben', -800, -500, 117], ['ogorjelica2', -20, 270, 146], ['trogkofel', -1220, -890, 136], ['gipfel', 360, 690, 130], ['talabfahrt', 120, 450, 123]];
 // run, start, and the seconds a good straight run takes
-const SPRINTS = [['sylvester', -390, 25], ['ogorjelica', -880, 25.8], ['zvoh', -930, 25.4], ['graben', -780, 28.1], ['skocine', -670, 27.4], ['krvavec', -880, 25.3]];
+const SPRINTS = [['sylvester', -390, 25], ['ogorjelica', -880, 25.8], ['zvoh', -930, 25.4], ['graben', -780, 28.1], ['skocine', -670, 27.4], ['krvavec', -880, 25.3], ['leitern', -1280, 27.9], ['talabfahrt', -960, 25.5], ['fis', -900, 26.6]];
 const TRICK = [900, 1900, 3800, 6800, 11000], FAST = [0.64, 0.74, 0.83, 0.91, 0.97], SLOW = [1.5, 1.33, 1.2, 1.1, 1.03];
 
 const same = (a, b) => Math.abs(a - b) < 0.02;

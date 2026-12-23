@@ -74,7 +74,7 @@ test('damage: trees hurt most, several falls to faint, gear softens', () => {
   assert.ok(hurt('Udarac u drvo', 25, 25) < hurt('Udarac u drvo', 25)); assert.ok(hurt('Udarac u drvo', 25, 0, false) > hurt('Udarac u drvo', 25));
 });
 test('doors: free to stand on, not mixed up with lifts or races', () => {
-  assert.equal(stops.filter((s) => s.kind === 'shop').length, 5); assert.ok(stops.length > 12);
+  assert.equal(stops.filter((s) => s.kind === 'shop').length, 7); assert.ok(stops.length > 12);
   for (const s of stops) { assert.ok(!contact(s.x, getTerrainHeight(s.x, s.z), s.z, 0.35), s.name); assert.equal(stopAt(s.x, s.z), s); assert.ok(!courseAt(s.x, s.z) && !canBoard(s.x, s.z), s.name); }
   for (const c of courses) assert.ok(!stopAt(c.marker.x, c.marker.z)); assert.ok(lifts.length);
 });

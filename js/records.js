@@ -13,16 +13,18 @@ export function cleanBest(b) {
   if (Number.isFinite(b.combo) && b.combo > 0) out.combo = Math.min(MAX_COMBO, Math.round(b.combo));
   return out;
 }
+/** Places on the boards of the crew when I last looked. */
+const cleanSeen = (s) => Object.fromEntries(Object.entries(s && typeof s === 'object' ? s : {}).filter(([id, n]) => (id === 'combo' || Object.hasOwn(courseById, id)) && Number.isInteger(n) && n > 0 && n < 100));
 export function cleanRecords(s) {
-  return { mine: cleanBest(s?.mine), points: Number.isFinite(s?.points) && s.points > 0 ? Math.round(s.points) : 0, others: (Array.isArray(s?.others) ? s.others.slice(0, KEEP) : []).filter((o) => Array.isArray(o) && cleanNick(o[0])).map(([n, b]) => [cleanNick(n), cleanBest(b)]) };
+  return { seen: cleanSeen(s?.seen), mine: cleanBest(s?.mine), points: Number.isFinite(s?.points) && s.points > 0 ? Math.round(s.points) : 0, others: (Array.isArray(s?.others) ? s.others.slice(0, KEEP) : []).filter((o) => Array.isArray(o) && cleanNick(o[0])).map(([n, b]) => [cleanNick(n), cleanBest(b)]) };
 }
 export class Records {
   constructor(storage = globalThis.localStorage) {
     this.storage = storage; let s = {};
     try { s = JSON.parse(storage.getItem(KEY)) || {}; } catch { /* first visit or blocked storage */ }
-    s = cleanRecords(s); this.mine = s.mine; this.points = s.points; this.others = new Map(s.others);
+    s = cleanRecords(s); this.mine = s.mine; this.points = s.points; this.seen = s.seen; this.team = {}; /* from the sheet, see crew.js */ this.others = new Map(s.others);
   }
-  save() { try { this.storage.setItem(KEY, JSON.stringify({ mine: this.mine, points: this.points, others: [...this.others] })); } catch { /* storage blocked */ } }
+  save() { try { this.storage.setItem(KEY, JSON.stringify({ mine: this.mine, points: this.points, seen: this.seen, others: [...this.others] })); } catch { /* storage blocked */ } }
 
   /** True for a new personal best. */
   finish(id, t) {
@@ -47,6 +49,9 @@ export class Records {
   /** [[name, value, mine]] best first. */
   board(id, me) {
     const value = (b) => (id === 'combo' ? b.combo || undefined : b.times[id]);
-    return [[me, value(this.mine), true], ...[...this.others].map(([n, b]) => [n, value(b), false])].filter((r) => r[1] !== undefined).sort((a, b) => (id === 'combo' ? b[1] - a[1] : a[1] - b[1]));
+    // The whole crew from the sheet and those met on the mountain; the same nickname counts once, with the better result.
+    const all = new Map(), up = id === 'combo', put = (n, v) => { if (v !== undefined && n !== me && !(up ? all.get(n) >= v : all.get(n) <= v)) all.set(n, v); };
+    (this.team[id]?.top || []).forEach(([n, v], i) => { if (this.team[id].me?.[0] !== i + 1) put(n, v); }); for (const [n, b] of this.others) put(n, value(b));
+    return [[me, value(this.mine), true], ...[...all].map(([n, v]) => [n, v, false])].filter((r) => r[1] !== undefined).sort((a, b) => (up ? b[1] - a[1] : a[1] - b[1]));
   }
 }

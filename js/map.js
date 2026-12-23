@@ -3,11 +3,11 @@ import * as THREE from '../vendor/three.module.js';
 import { WORLD, runs, forestDensity, combedDist, getTerrainHeight, surfaceHeight, surfaceNormal, smoothstep, nearestRun, clamp, offPiste } from './world.js';
 import { VALLEY, LAKE, WILDS } from './areas.js';
 import { buildings, stops, STREET } from './places.js';
-import { lifts } from './lifts.js';
+import { lifts, liftWord } from './lifts.js';
 import { courses } from './races.js';
 import { massCourses } from './mass.js';
 import { stands } from './craft.js';
-import { helps } from './firstaid.js';
+import { helps, clinics } from './firstaid.js';
 import { findRoute, peaks } from './route.js';
 
 export const PX = 0.4; // map pixels per metre
@@ -61,7 +61,7 @@ export function drawIcon(g, kind) {
 }
 export const places = [
   ...[...stops, ...stands, ...helps].map((s) => ({ x: s.x, z: s.z, kind: s.kind, name: s.name })),
-  ...lifts.flatMap((l) => [{ x: l.load.x, z: l.load.z, kind: 'lift', name: `${l.kind === 'gondola' ? 'Gondola' : 'Žičara'} ${l.name}` }, ...(l.back ? [{ x: l.back.load.x, z: l.back.load.z, kind: 'lift', name: `Gondola ${l.name}` }] : [])]),
+  ...lifts.flatMap((l) => [{ x: l.load.x, z: l.load.z, kind: 'lift', name: `${liftWord(l, 1)} ${l.name}` }, ...(l.back ? [{ x: l.back.load.x, z: l.back.load.z, kind: 'lift', name: `Gondola ${l.name}` }] : [])]),
   ...courses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'race', name: c.name })),
   ...massCourses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'mass', name: c.name })),
 ];
@@ -120,7 +120,7 @@ export class Guide {
   text(p) {
     if (!this.goal) return '';
     const lift = this.route?.points.slice(this.leg).find((q) => q.lift)?.lift;
-    return `Cilj: ${this.goal.name} · ${metres(Math.hypot(this.goal.x - p.x, this.goal.z - p.z))}${lift ? `\n${lift.kind === 'gondola' ? 'gondola' : 'žičara'} ${lift.name}` : ''}`;
+    return `Cilj: ${this.goal.name} · ${metres(Math.hypot(this.goal.x - p.x, this.goal.z - p.z))}${lift ? `\n${liftWord(lift)} ${lift.name}` : ''}`;
   }
 }
 
@@ -144,6 +144,7 @@ export class BigMap {
     $('mapIn').addEventListener('click', () => this.zoom(1.5)); $('mapOut').addEventListener('click', () => this.zoom(1 / 1.5));
     $('mapClear').addEventListener('click', () => { this.guide.set(null); this.draw(); });
     $('mapTaxi').addEventListener('click', () => this.taxi());
+    $('mapHelp').addEventListener('click', () => this.help());
     $('mapClose').addEventListener('click', () => this.show(false));
     addEventListener('resize', () => { if (this.open) this.draw(); });
     addEventListener('keydown', (e) => { if (this.open && ['Escape', 'KeyK'].includes(e.code) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); this.show(false); } if (this.open && ['KeyV', 'Enter'].includes(e.code) && !e.repeat && !/BUTTON/.test(e.target.tagName)) { e.preventDefault(); e.stopImmediatePropagation(); this.taxi(); } }, true);
@@ -154,6 +155,11 @@ export class BigMap {
     if (!open) return;
     const p = this.me(), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     this.least = Math.min(w / W, h / H); this.scale = Math.max(this.least, Math.min(w, h) / 3600); this.x = p.x; this.z = p.z; this.keep(); this.draw();
+  }
+  /** Arrows to the closest place that patches you up and gives you work. */
+  help() {
+    const me = this.me(), s = [...helps, ...clinics()].reduce((a, b) => (Math.hypot(a.x - me.x, a.z - me.z) < Math.hypot(b.x - me.x, b.z - me.z) ? a : b));
+    this.guide.set({ x: s.x, z: s.z, name: s.name }); this.guide.route = findRoute(me, this.guide.goal); this.guide.leg = 0; this.x = (s.x + me.x) / 2; this.z = (s.z + me.z) / 2; this.keep(); this.draw();
   }
   taxi() { const { goal } = this.guide, no = goal ? this.callTaxi(goal) : 'Prvo klikni kamo taxi da te odvede.'; if (no) $('mapNote').textContent = no; else this.show(false); }
   zoom(k, px = this.canvas.clientWidth / 2, py = this.canvas.clientHeight / 2) {

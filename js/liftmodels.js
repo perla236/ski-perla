@@ -139,3 +139,48 @@ export function cabin(color = RED) {
   p.push([shell([[s - 0.74, 0.74, 0.72], [s - 0.6, 0.9, 0.88]], null, false, 32), RUBBER, 0], [pipe([[0, -0.1, 0], [0, -0.6, -0.12], [0, -1.15, -0.14], [0, -1.5, 0.02], [0, s + 1.88, 0.1]], 0.065, 16, 9), STEEL, METAL], [box(0.9, 0.1, 0.16, 0, s + 1.92, 0.1), STEEL, METAL]);
   return { solid: p, panes: shell(band.map(([y, a, b]) => [y, a - 0.012, b - 0.012]), (a) => !post(a)) };
 }
+
+// ---- Drag lifts: a low rope, people stay on the snow
+/** h: from the snow to the rope. */
+export function dragPylon(h, number) {
+  const p = [], arm = h + 0.42;
+  p.push([cyl(0.5, 0.62, 0.7, 0, -0.1, 0, 14), 0x9a9ea8, STONE], [pillow(0.95, 0.16, 0.95, number).translate(0, 0.28, 0), 0xf6faff, SNOW], [cyl(0.34, 0.34, 0.05, 0, 0.27, 0, 14), LIGHT, METAL]);
+  p.push([cyl(0.13, 0.2, arm - 0.2, 0, (arm - 0.2) / 2 + 0.2, 0, 14), LIGHT, METAL], [cyl(0.215, 0.23, 1.5, 0, 1.15, 0, 14), YELLOW, 0], [cyl(0.232, 0.232, 0.16, 0, 1.15, 0, 14), DARK, 0]); // padded where skis pass
+  for (let y = 2.2; y < arm - 0.3; y += 0.45) p.push([box(0.4, 0.03, 0.03, 0, y, -0.17), LIGHT, METAL]);
+  p.push([box(0.34, 0.28, 0.03, 0, 2.35, 0.2), WHITE, 0], [box(0.2, 0.05, 0.04, 0, 2.35, 0.205), RED, 0]);
+  for (const s of [-1, 1]) {
+    p.push([new THREE.CylinderGeometry(0.06, 0.1, 1.72, 4, 1).rotateY(PI / 4).rotateZ(-s * PI / 2).translate(s * 0.86, arm, 0), STEEL, METAL], [between([0, arm - 0.6, 0], [s * 1.0, arm - 0.05, 0], 0.04, 8), STEEL, METAL]);
+    p.push([box(0.07, 0.42, 0.1, s * 1.76, arm - 0.18, 0), STEEL, METAL], [box(0.045, 0.1, 1.2, s * 1.74, h - 0.16, 0), DARK, METAL]);
+    for (const z of [-0.45, 0, 0.45]) p.push([wheel(0.15, 0.07, s * 1.6, h - 0.17, z, 14), RUBBER, 0], [wheel(0.08, 0.08, s * 1.6, h - 0.17, z, 8), YELLOW, 0]);
+    p.push([pillow(1.2, 0.08, 0.24, number + s).translate(s * 0.95, arm + 0.12, 0), 0xf6faff, SNOW]);
+  }
+  return p;
+}
+/** Drive (dir 1, bottom) or return wheel (dir -1, top) of a drag lift; origin on the snow under the wheel. */
+export function dragStation(dir) {
+  const p = [], glass = [], W = 1.6, y = 4;
+  p.push([soft(0.62, 4.6, 0.62, 0.08, 0, 1.9, 0), STEEL, METAL], [cyl(0.85, 1.0, 0.7, 0, 0, 0, 16), 0x9a9ea8, STONE], [pillow(1.6, 0.18, 1.6, dir).translate(0, 0.4, 0), 0xf6faff, SNOW]);
+  p.push([new THREE.TorusGeometry(W, 0.075, 8, 36).rotateX(PI / 2).translate(0, y, 0), RUBBER, 0], [new THREE.TorusGeometry(W - 0.09, 0.07, 8, 36).rotateX(PI / 2).translate(0, y, 0), YELLOW, 0], [cyl(0.36, 0.36, 0.32, 0, y, 0, 16), YELLOW, 0]);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; p.push([between([sin(a) * 0.3, y, cos(a) * 0.3], [sin(a) * (W - 0.1), y, cos(a) * (W - 0.1)], 0.045, 6), YELLOW, 0]); }
+  // Raking leg and a white housing with the motor
+  p.push([between([0, 3.6, -dir * 0.2], [0, 0, -dir * 3.1], 0.13, 10), STEEL, METAL], [cyl(0.34, 0.42, 0.4, 0, 0, -dir * 3.1, 12), 0x9a9ea8, STONE]);
+  p.push([soft(1.5, 0.62, 2.3, 0.18, 0, y + 0.62, -dir * 0.15), WHITE, 0], [box(1.52, 0.1, 1.9, 0, y + 0.5, -dir * 0.15), RED, 0], [pillow(1.45, 0.24, 2.2, 3 + dir).translate(0, y + 1.0, -dir * 0.15), 0xf6faff, SNOW]);
+  for (const z of [-0.5, 0, 0.5]) p.push([box(1.53, 0.26, 0.05, 0, y + 0.72, z - dir * 0.15), 0x39404d, 0]);
+  // Rail between the queue and those already on their way, light gate at the bottom, a let-go board at the top
+  for (const x of [-0.62, -2.7]) p.push([pipe([[x, 0, dir * 1.4], [x, 0.95, dir * 1.4], [x, 1.0, dir * 3], [x, 0.95, dir * 4.6], [x, 0, dir * 4.6]], 0.035, 24, 7), LIGHT, METAL]);
+  if (dir > 0) { p.push([soft(0.42, 1.2, 0.36, 0.06, -3.15, 0.7, 1.2), 0x39404d, 0], [box(0.1, 0.1, 0.04, -3.08, 1.12, 1.4), 0x32d96b, 0], [cyl(0.05, 0.05, 0.06, -3.24, 1.32, 1.2, 10), RED, 0]); }
+  else for (const x of [-0.5, -3.4]) p.push([cyl(0.05, 0.05, 2.6, x, 1.3, -5.5, 8), YELLOW, 0], [box(0.7, 0.42, 0.04, x, 2.35, -5.55), 0xffc531, 0], [box(0.5, 0.08, 0.05, x, 2.35, -5.56), DARK, 0]);
+  glass.push([soft(0.5, 0.16, 0.3, 0.05, 0, y + 0.2, dir * 0.95), 0xfff0c8, 1]);
+  return { solid: p, glass };
+}
+/** Hanger of a drag lift: the drum at the rope, one metre of stick (stretched to fit) and what one leans on, origin where the stick ends. */
+export function hanger(kind) {
+  const drum = [...grip(), [box(0.07, 0.4, 0.07, 0, -0.3, 0), STEEL, METAL], [wheel(0.21, 0.17, 0, -0.62, 0, 20), kind === 'tbar' ? RED : 0x1c4fa8, 0], [wheel(0.12, 0.2, 0, -0.62, 0, 12), LIGHT, METAL], [box(0.1, 0.22, 0.12, 0, -0.86, 0.02), DARK, 0]];
+  const stick = kind === 'tbar' ? [[cyl(0.021, 0.021, 1, 0, 0.5, 0, 8), 0xc9a06a, 0]] : [[cyl(0.016, 0.016, 1, 0, 0.5, 0, 8), LIGHT, METAL]], end = [];
+  if (kind === 'tbar') {
+    end.push([pipe([[-0.62, 0.05, 0.02], [-0.56, 0, 0], [-0.3, -0.015, 0], [0, 0, 0], [0.3, -0.015, 0], [0.56, 0, 0], [0.62, 0.05, 0.02]], 0.034, 26, 9), 0xc9a06a, 0]);
+    for (const x of [-0.62, 0.62]) end.push([new THREE.SphereGeometry(0.045, 10, 8).translate(x, 0.05, 0.02), RED, 0]);
+    end.push([between([0, 0.42, 0], [-0.22, 0, 0], 0.016), 0xc9a06a, 0], [between([0, 0.42, 0], [0.22, 0, 0], 0.016), 0xc9a06a, 0], [cyl(0.03, 0.03, 0.12, 0, 0.44, 0, 10), DARK, 0]);
+  } else end.push([new THREE.SphereGeometry(0.16, 20, 12).scale(1, 0.32, 1), 0xd8202f, 0], [cyl(0.03, 0.05, 0.12, 0, 0.07, 0, 12), DARK, 0], [new THREE.TorusGeometry(0.155, 0.018, 8, 24).rotateX(PI / 2), DARK, 0]);
+  return { drum, stick, end };
+}

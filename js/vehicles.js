@@ -1,6 +1,6 @@
 // Renting, driving, riding along and the heli taxi: who sits in what, and when it ends.
 import * as THREE from '../vendor/three.module.js';
-import { clamp, surfaceHeight, surfaceNormal, contact } from './world.js';
+import { WORLD, clamp, surfaceHeight, surfaceNormal, contact } from './world.js';
 import { KINDS, hostSeat, guestSeat, refund, above, stepSled, stepHeli, flyTo, landing, beside, standAt } from './craft.js';
 import { numberOf } from './net.js';
 
@@ -82,7 +82,7 @@ export class Vehicles {
     const { x, z } = this.player.pos, here = landing(x, z, { from: 7, reach: 130 }), to = landing(goal.x, goal.z);
     if (!here) return 'Heli ovdje nema gdje sletjeti. Pomakni se malo.';
     if (!to) return 'Tamo heli nema gdje sletjeti.';
-    const a = this.player.yaw + 2.4, cab = body('taxi', clamp(here.x + Math.sin(a) * 190, -3100, 3100), clamp(here.z + Math.cos(a) * 190, -1500, 4400), 0);
+    const a = this.player.yaw + 2.4, cab = body('taxi', clamp(here.x + Math.sin(a) * 190, -3100, 3100), clamp(here.z + Math.cos(a) * 190, -1500, WORLD.maxZ - 100), 0);
     cab.pos.y = Math.max(cab.pos.y, surfaceHeight(here.x, here.z)) + 55; cab.prev.copy(cab.pos); cab.yaw = Math.atan2(here.x - cab.pos.x, here.z - cab.pos.z); cab.craft.air = true; cab.craft.power = 1;
     this.taxi = { state: 'coming', cab, here, to, name: goal.name, left: 0 };
     this.message('HELI TAXI', 'stiže za par sekundi, besplatno', 'good');
@@ -184,7 +184,7 @@ export class Vehicles {
   hear(f, m) {
     if (!f) return;
     f.parked = null;
-    if (Object.hasOwn(KINDS, m.c) && [m.x, m.z, m.yaw].every(Number.isFinite) && Math.abs(m.x) < 3200 && m.z > -1700 && m.z < 4500) { f.parked = body(m.c, m.x, m.z, m.yaw % 7); surfaceNormal(m.x, m.z, f.parked.up); }
+    if (Object.hasOwn(KINDS, m.c) && [m.x, m.z, m.yaw].every(Number.isFinite) && Math.abs(m.x) < 3200 && m.z > -1700 && m.z < WORLD.maxZ) { f.parked = body(m.c, m.x, m.z, m.yaw % 7); surfaceNormal(m.x, m.z, f.parked.up); }
   }
 
   /** Everything to draw. at: where I am drawn this frame. */

@@ -30,7 +30,7 @@ function build() {
     }
   }
   for (const l of lifts) {
-    const ride = (from, exit) => { const a = add(from.x, from.z, { lift: l }), b = add(exit.x, exit.z, { lift: l }); a.to.push([b, l.L / 14 + 6, l]); };
+    const ride = (from, exit) => { const a = add(from.x, from.z, { lift: l }), b = add(exit.x, exit.z, { lift: l }); a.to.push([b, l.L / l.speed + 6, l]); };
     ride(l.load, l.exit); if (l.back) ride(l.back.load, l.back.exit);
   }
   for (const [ax, az, bx, bz] of LINKS) { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 40); for (let i = 0; i <= n; i++) add(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, { track: true }); }
@@ -86,7 +86,7 @@ export function findRoute(from, to) {
   let time = 0;
   for (let i = 1; i < points.length; i++) {
     const p = points[i - 1], q = points[i], d = Math.hypot(q.x - p.x, q.z - p.z);
-    time += p.lift ? p.lift.L / 14 + 6 : p.run && p.run === q.run ? d / 13 : effort({ ...p, y: getTerrainHeight(p.x, p.z) }, { ...q, y: getTerrainHeight(q.x, q.z) });
+    time += p.lift ? p.lift.L / p.lift.speed + 6 : p.run && p.run === q.run ? d / 13 : effort({ ...p, y: getTerrainHeight(p.x, p.z) }, { ...q, y: getTerrainHeight(q.x, q.z) });
   }
   return { points, time, lifts: used };
 }

@@ -2,13 +2,13 @@
 import * as THREE from '../vendor/three.module.js';
 import { getTerrainHeight, solids } from './world.js';
 import { buildings, cars, lamps, benches, signposts, floods, tables, umbrellas, racks, bell, museum, flags, guns, STREET, PARKING } from './places.js';
-import { lifts, HANG } from './lifts.js';
+import { lifts, HANG, liftWord, onSeat, crowdOn } from './lifts.js';
 import { car } from './cars.js';
 import { lean } from './sculpt.js';
-import { booth, cabin, chair, pylon, station } from './liftmodels.js';
+import { booth, cabin, chair, dragPylon, dragStation, hanger, pylon, station } from './liftmodels.js';
 import { shopfront } from './shopfront.js';
 import { merge, addCullable, pillow } from './scenery.js';
-import { still, stills } from './fast.js';
+import { still, stills, sendFirst } from './fast.js';
 import { painted as paint, glow as lit, WOOD, ROAD, PLASTER, SNOW, kindOf } from './surfaces.js';
 
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -214,21 +214,40 @@ function splitFar(line, fine) {
   line.removeFromParent(); g.dispose();
 }
 
+/** The moving part of a drag lift: drum, stick and bar, pulled down to whoever is on it, otherwise hanging high. */
+function hangers(scene, lift, painted, rope, lamps, fine) {
+  const mid = lift.point(lift.L / 2), parts = Object.entries(hanger(lift.kind)).map(([k, p]) => { const m = new THREE.InstancedMesh(merge(p), painted, lift.count); m.name = k; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
+  const [drum, stick, end] = parts, M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), top = new THREE.Vector3(), low = new THREE.Vector3(), at = {};
+  return (cam) => {
+    const near = rope.visible = Math.hypot(mid.x - cam.x, mid.z - cam.z) < lift.L / 2 + 900; lamps.visible = near;
+    for (const m of fine) { const d = near && Math.hypot(m.userData.at.x - cam.x, m.userData.at.z - cam.z) < (lean.on ? 230 : 400); m.visible = d; if (m.userData.plain) m.userData.plain.visible = near && !d; }
+    let n = 0;
+    if (near) for (const i of lift.chairsNear(cam.x, cam.z, lean.on ? 260 : 420)) {
+      const s = ((lift.chair(i) % lift.loop) + lift.loop) % lift.loop; lift.at(s, at); top.set(at.x, at.y - 0.95, at.z);
+      const pulled = s > 4 && s < lift.L - 3 && (crowdOn(lift.no, i) ? s > 6 && s < lift.L - 5 : false) || lift.taken?.has(i) && s > 5 && s < lift.L - 3;
+      if (pulled) { onSeat(lift, at, 0, low); low.y += lift.kind === 'tbar' ? 0.72 : 0.66; low.x -= Math.sin(at.yaw) * 0.17; low.z -= Math.cos(at.yaw) * 0.17; } else low.copy(top).y -= 1.05;
+      Y.subVectors(top, low); const l = Y.length(); Y.divideScalar(l); X.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)); Z.crossVectors(X, Y).normalize();
+      drum.setMatrixAt(n, M.makeRotationY(at.yaw).setPosition(at.x, at.y, at.z)); end.setMatrixAt(n, M.makeBasis(X, Y, Z).setPosition(low)); Y.multiplyScalar(l); stick.setMatrixAt(n++, M.makeBasis(X, Y, Z).setPosition(low));
+    }
+    for (const m of parts) { m.count = n; m.visible = n > 0; m.castShadow = !lean.on; if (n) sendFirst(m.instanceMatrix, n); }
+  };
+}
 function buildLift(scene, lift, add, painted) {
-  const gondola = lift.kind === 'gondola', far = [], glow = [], put = (list, o) => { const i = Math.floor(o.x / 420), j = Math.floor(o.z / 420), k = i + ',' + j; (cells[k] ??= { x: (i + 0.5) * 420, z: (j + 0.5) * 420, parts: [] }).parts.push(...place(list, o)); }, cells = {};
+  const { drag } = lift, gondola = lift.kind === 'gondola', far = [], glow = [], put = (list, o) => { const i = Math.floor(o.x / 420), j = Math.floor(o.z / 420), k = i + ',' + j; (cells[k] ??= { x: (i + 0.5) * 420, z: (j + 0.5) * 420, parts: [] }).parts.push(...place(list, o)); }, cells = {};
   lift.pylons.forEach((p, i) => {
     if (p.station) return;
     const h = p.y - p.base, o = { x: p.x, y: p.base, z: p.z, yaw: lift.yaw };
-    put(pylon(h, i), o);
-    far.push(...place([[new THREE.CylinderGeometry(0.27, 0.42, h + 1, 6).translate(0, h / 2, 0), 0x8c97a8], [box(6.4, 0.3, 0.4, 0, h + 0.62, 0), 0x596b86], [box(0.4, 0.3, 3, 2.75, h - 0.25, 0), 0x2a2f45], [box(0.4, 0.3, 3, -2.75, h - 0.25, 0), 0x2a2f45]], o));
+    put((drag ? dragPylon : pylon)(h, i), o);
+    if (drag) far.push(...place([[new THREE.CylinderGeometry(0.13, 0.2, h + 0.5, 6).translate(0, h / 2, 0), 0x8c97a8], [box(3.5, 0.13, 0.16, 0, h + 0.42, 0), 0x596b86]], o));
+    else far.push(...place([[new THREE.CylinderGeometry(0.27, 0.42, h + 1, 6).translate(0, h / 2, 0), 0x8c97a8], [box(6.4, 0.3, 0.4, 0, h + 0.62, 0), 0x596b86], [box(0.4, 0.3, 3, 2.75, h - 0.25, 0), 0x2a2f45], [box(0.4, 0.3, 3, -2.75, h - 0.25, 0), 0x2a2f45]], o));
   });
   for (const t of [0, lift.L]) {
-    const c = lift.point(t), y = lift.ground(t), o = { x: c.x, y, z: c.z, yaw: lift.yaw }, m = station(t ? -1 : 1, gondola);
-    put(m.solid, o); glow.push(...place(m.glass, o)); far.push(...place([[box(14.2, 1, 10.5, 0, 6.9, 0), 0xe9edf3, 0], ...[-6.2, 6.2].map((x) => [box(0.45, 7, 8, x, 2.8, 0), 0x596b86])], o));
+    const c = lift.point(t), y = lift.ground(t), o = { x: c.x, y, z: c.z, yaw: lift.yaw }, m = drag ? dragStation(t ? -1 : 1) : station(t ? -1 : 1, gondola);
+    put(m.solid, o); glow.push(...place(m.glass, o)); if (drag) far.push(...place([[box(0.6, 4.4, 0.6, 0, 2, 0), 0x596b86], [box(3.3, 0.16, 3.3, 0, 4, 0), 0xffc531], [box(1.5, 0.8, 2.3, 0, 4.7, 0), 0xe9edf3, 0]], o)); else far.push(...place([[box(14.2, 1, 10.5, 0, 6.9, 0), 0xe9edf3, 0], ...[-6.2, 6.2].map((x) => [box(0.45, 7, 8, x, 2.8, 0), 0x596b86])], o));
     const end = t ? 1 : -1; // name faces away from the line at both ends, and towards it too
     for (const face of [1, -1]) {
-      const sign = textPlane(lift.kind === 'gondola' ? `GONDOLA ${lift.name}` : `ŽIČARA ${lift.name}`, 11, 1.2, { bg: '#d8202f', edge: '#ffffff' }), s = lift.point(t + face * end * 5.5);
-      sign.position.set(s.x, y + 5.95, s.z); sign.rotation.y = lift.yaw + (face * end > 0 ? 0 : Math.PI); addCullable(scene, sign, s.x, s.z, 600);
+      const sign = textPlane(`${liftWord(lift, 2)} ${lift.name}`, drag ? 5.5 : 11, drag ? 0.6 : 1.2, { bg: '#d8202f', edge: '#ffffff' }), s = lift.point(t + face * end * (drag ? 1.5 : 5.5));
+      sign.position.set(s.x, y + (drag ? 5.6 : 5.95), s.z); sign.rotation.y = lift.yaw + (face * end > 0 ? 0 : Math.PI); addCullable(scene, sign, s.x, s.z, 600);
     }
   }
   // Fine pylons and stations nearby, plain ones far away
@@ -237,6 +256,7 @@ function buildLift(scene, lift, add, painted) {
   splitFar(line, fine);
   const rope = new THREE.Mesh(new THREE.TubeGeometry(new Rope(lift), Math.round(lift.loop / 7), 0.045, 3, true), new THREE.MeshStandardMaterial({ color: 0x1b2030, roughness: 0.5 }));
   scene.add(rope);
+  if (drag) return hangers(scene, lift, painted, rope, lamps, fine);
 
   // Chair or cabin: grip at the origin, seat HANG metres down, facing +z.
   const model = gondola ? cabin([0xd8202f, 0x1c4fa8, 0x1f7a4a, 0xf0a020][lift.name.length % 4]) : { solid: chair() }, geo = merge(model.solid), simple = merge(gondola ? [[box(2, 0.95, 1.9, 0, -HANG - 0.15, 0.1), 0xd8202f, 0], [box(1.85, 1.15, 1.75, 0, -HANG + 0.9, 0.1), 0x2b3648, 0], [box(1.85, 0.3, 1.75, 0, -HANG + 1.65, 0.1), 0xd8202f, 0], [box(0.1, 1.8, 0.1, 0, -0.9, 0), 0x596b86]] : [[box(0.09, HANG - 0.7, 0.09, 0, -(HANG - 0.7) / 2, -0.32), 0x596b86], [box(1.9, 0.12, 0.55, 0, -HANG - 0.06, 0), 0x1f3f78, 0], [box(1.9, 0.62, 0.1, 0, -HANG + 0.42, -0.34), 0x1f3f78, 0]]);
@@ -251,12 +271,11 @@ function buildLift(scene, lift, add, painted) {
     lamps.visible = near; for (const m of fine) { const d = near && Math.hypot(m.userData.at.x - cam.x, m.userData.at.z - cam.z) < (lean.on ? 230 : 400); m.visible = d; if (m.userData.plain) m.userData.plain.visible = near && !d; }
     if (!near) { for (const m of [chairs, distant, panes]) if (m) m.visible = false; return; }
     chairs.castShadow = !lean.on; let n = 0, k = 0;
-    for (let i = 0; i < lift.count; i++) {
+    for (const i of lift.chairsNear(cam.x, cam.z, 1000)) {
       lift.at(lift.chair(i), at);
-      if (Math.abs(at.x - cam.x) + Math.abs(at.z - cam.z) > 1100) continue;
       M.makeRotationY(at.yaw).setPosition(at.x, at.y, at.z);
       if (Math.abs(at.x - cam.x) + Math.abs(at.y - cam.y) + Math.abs(at.z - cam.z) < (lean.on ? 55 : 110)) { panes?.setMatrixAt(n, M); chairs.setMatrixAt(n++, M); } else distant.setMatrixAt(k++, M);
     }
-    for (const [m, c] of [[chairs, n], [distant, k], [panes, n]]) if (m) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true; }
+    for (const [m, c] of [[chairs, n], [distant, k], [panes, n]]) if (m) { m.count = c; m.visible = c > 0; if (c) sendFirst(m.instanceMatrix, c); }
   };
 }

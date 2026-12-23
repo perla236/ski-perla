@@ -43,6 +43,24 @@ const LIST = [
     { gear: 'ski', name: 'ŽAGARJEV GRABEN', run: 'graben', from: 330, to: 985, gates: [345, 865, 980] },
     { gear: 'sled', name: 'NA JEZERO', world: [[-90, 2215], [-100, 2160], [-185, 2070], [-236, 1992], [-205, 1925], [-120, 1890], [20, 1872]], gates: [0.62, 1] },
   ] },
+  { id: 'mass-nassfeld', name: 'NASSFELDSKI KAOS', area: 'nassfeld', reach: 150, cuts: ['nasForest'], legs: [
+    { gear: 'ski', name: 'SPUST', run: 'leitern', from: -1330, to: -985, gates: [-1130, -1000] },
+    { gear: 'board', name: 'SKAKAONICE', via: [[385, -920], [470, -860], [605, -770]], gates: [] },
+    { gear: 'board', name: 'SKAKAONICE', run: 'scheibel', from: -740, to: -90, gates: [-160, -95] },
+    { gear: 'foot', name: 'TRČANJE', run: 'scheibel', from: -80, to: -25, gates: [-25] },
+    { gear: 'ski', name: 'LEITERN', run: 'scheibel', from: -10, to: 290, gates: [130] },
+    { gear: 'ski', name: 'SLALOM', run: 'leitern', from: 350, to: 780, gates: [400, 470, 540, 610, 680, 775], swing: 0.4 },
+    { gear: 'sled', name: 'U TRÖPOLACH', run: 'leitern', from: 800, to: 1345, gates: [1050, 1340] },
+  ] },
+  { id: 'mass-sillian', name: 'SILLIANSKI KAOS', area: 'sillian', reach: 150, cuts: ['silForest'], legs: [
+    { gear: 'ski', name: 'SPUST', run: 'gipfel', from: -1030, to: -770, gates: [-880] },
+    { gear: 'ski', name: 'DRUGA STRANA', via: [[350, -695], [440, -645], [556, -580]], gates: [] },
+    { gear: 'ski', name: 'DRUGA STRANA', run: 'gipfel2', from: -540, to: 20, gates: [] },
+    { gear: 'ski', name: 'DRUGA STRANA', run: 'gipfel', from: 60, to: 115, gates: [110] },
+    { gear: 'foot', name: 'TRČANJE', run: 'gipfel', from: 125, to: 180, gates: [180] },
+    { gear: 'board', name: 'SKAKAONICE', run: 'gipfel', from: 195, to: 600, gates: [340, 590] },
+    { gear: 'sled', name: 'U SILLIAN', run: 'gipfel', from: 615, to: 1015, gates: [800, 1010] },
+  ] },
 ];
 
 const STEP = 8, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -84,7 +102,7 @@ function build(d) {
   line.forEach((p, i) => { if (i) s += flat(line[i - 1], p); p.s = s; });
   const gates = []; let from = 0;
   for (const m of marks) {
-    const n = nearest(line, m.x, m.z, from, from + 90), a = line[Math.max(0, n.i - 1)], b = line[Math.min(line.length - 1, n.i + 2)], x = line[n.i].x + (line[n.i + 1].x - line[n.i].x) * n.t, z = line[n.i].z + (line[n.i + 1].z - line[n.i].z) * n.t;
+    const n = nearest(line, m.x, m.z, from, from + (d.reach || 90)), a = line[Math.max(0, n.i - 1)], b = line[Math.min(line.length - 1, n.i + 2)], x = line[n.i].x + (line[n.i + 1].x - line[n.i].x) * n.t, z = line[n.i].z + (line[n.i + 1].z - line[n.i].z) * n.t;
     gates.push({ x, z, yaw: Math.atan2(b.x - a.x, b.z - a.z), half: m.half, s: along(line, n), leg: m.leg, last: false }); from = n.i;
   }
   gates.at(-1).last = true;

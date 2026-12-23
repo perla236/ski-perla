@@ -18,6 +18,9 @@ export class Sound {
     this.wind = this.loop('lowpass', 300); this.snow = new SkiSnowAudio((...a) => this.loop(...a));
   }
 
+  /** Everything one hears, as a track for a video. Null before the first sound. */
+  track() { if (!this.ctx) return null; if (!this.tap) { this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); } return this.tap.stream.getAudioTracks()[0]?.clone() || null; }
+
   /** The phone went into the pocket, or came back out. */
   rest(on) { if (this.ctx) (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); }
 

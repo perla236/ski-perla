@@ -378,7 +378,7 @@ export function crowdPieces(look, level) {
   const I = inks({ ...look, strap: look.accent }), k = (plain, fine) => (level < 2 ? plain : fine), hat = (head) => group(hatPart({ ...look, head }, I, k(14, 28))), hair = (kind, covered) => group(hairPart({ ...look, hair: kind }, I, covered));
   const all = {
     pelvis: (sex) => group(pelvisPart({ ...look, sex, figure: sex === 'woman' ? 'waist' : 'straight' }, I, k(10, 28))), torso: (pattern, sex) => group(torsoPart({ ...look, pattern, sex, figure: sex === 'woman' ? 'waist' : 'straight' }, I, k(10, 28)), ...(level ? [-1, 1].map((s) => as(AREA.jacket, put(ball(0.092, 0.058, 0.08, I('jacket')), s * (sex === 'woman' ? 0.14 : 0.158), 0.226, -0.002, 0, 0, s * -0.45))) : [])), upper: (pattern) => group(upperPart({ ...look, pattern }, I, k(8, 30))), face: (mouth, sex) => group(facePart({ ...look, mouth, sex }, I, 12)), beard: (beard) => group(beardPart({ ...look, beard }, I, 12)), hat, hair,
-    eyewear: (glasses, head) => group(eyewearPart({ ...look, glasses, head }, I)), mane: (hair) => group(manePart({ ...look, hair }, I)), scarf: () => group(scarfPart(look, I)), buff: () => group(buffPart(look, I, k(12, 34))), pack: () => group(packPart({ ...look, pack: 'small' }, I)),
+    eyewear: (glasses, head) => group(eyewearPart({ ...look, goggles: look.goggles ?? 0, glasses, head }, I)), mane: (hair) => group(manePart({ ...look, hair }, I)), scarf: () => group(scarfPart(look, I)), buff: () => group(buffPart(look, I, k(12, 34))), pack: () => group(packPart({ ...look, pack: 'small' }, I)),
   };
   return Object.fromEntries(Object.entries(all).map(([k, f]) => [k, at(f)]));
 }

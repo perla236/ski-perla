@@ -6,7 +6,7 @@ import { Rider } from './rider.js';
 import { Ragdoll } from './ragdoll.js';
 import { Label } from './labels.js';
 import { PHYS } from './config.js';
-import { lifts, onSeat, HANG, SIT } from './lifts.js';
+import { lifts, onSeat } from './lifts.js';
 import { surfaceHeight } from './world.js';
 import { numberOf } from './net.js';
 import { drawSeated, drawRide, stow } from './garage.js';
@@ -47,6 +47,7 @@ class Friend {
     const lead = p.craft && p.craft.host !== this.num && boat(p.craft.host);
     if (lead) { p.pos.copy(lead.pos); p.up.copy(lead.up); p.yaw = lead.yaw; p.vel.copy(lead.vel); }
     if (p.mode !== 'lift' || !p.riding) this.chair = null; else if (!this.chair) this.chair = chairAt(p.pos);
+    p.tow = !!this.chair?.lift.drag;
     if (this.chair) sitOn(this.chair, p.pos, rider.look?.pack !== 'none'); // the network runs late, the chair does not
 
     const far = Math.hypot(p.pos.x - cam.x, p.pos.y - cam.y, p.pos.z - cam.z), show = far < SEEN;
@@ -79,6 +80,7 @@ class Friend {
 }
 
 /** Moves a delayed position onto the chair itself, keeping the side they sit on. */
+const spot = {};
 export function sitOn({ lift, chair }, pos, pack = false) {
   lift.at(lift.chair(chair), seat);
   const rx = Math.cos(seat.yaw), rz = -Math.sin(seat.yaw), side = Math.max(-0.7, Math.min(0.7, (pos.x - seat.x) * rx + (pos.z - seat.z) * rz));
@@ -88,9 +90,9 @@ export function sitOn({ lift, chair }, pos, pack = false) {
 /** The chair someone sits on, so nobody from the crowd is drawn in the same seat. */
 export function chairAt(pos) {
   let best = null, near = 9; // chairs are 28 m apart, but the ropes of a lift run close together at its ends
-  for (const lift of lifts) for (let i = 0; i < lift.count; i++) {
-    lift.at(lift.chair(i), seat);
-    const d = Math.hypot(seat.x - pos.x, seat.y - HANG - SIT - pos.y, seat.z - pos.z);
+  for (const lift of lifts) for (const i of lift.chairsNear(pos.x, pos.z, 14)) {
+    onSeat(lift, lift.at(lift.chair(i), seat), 0, spot);
+    const d = Math.hypot(spot.x - pos.x, spot.y - pos.y, spot.z - pos.z);
     if (d < near) { near = d; best = { lift, chair: i }; }
   }
   return best;

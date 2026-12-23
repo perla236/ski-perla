@@ -1,9 +1,9 @@
 // Deterministic world: pure functions of (x, z) and a fixed seed. No rendering here.
 // Axes: +y is up, +z is downhill on Kronplatz with +x to the left. Units are metres.
 // The other mountains (areas.js) face other ways: each has a frame with v downhill and u to the left.
-import { AREAS, BRIDGES, LAKE, VALLEY, WILDS, levelName, TRACKS } from './areas.js';
+import { AREAS, BRIDGES, LAKE, VALLEY, WILDS, levelName, TRACKS, DRAGS } from './areas.js';
 export const SEED = 20031027;
-export const WORLD = { halfW: 3200, minZ: -1700, maxZ: 4500, backZ: -1545, startZ: -1436, finishZ: 1330 };
+export const WORLD = { halfW: 3200, minZ: -1700, maxZ: 8100, backZ: -1545, startZ: -1436, finishZ: 1330 };
 export const START = { x: 0, z: WORLD.startZ };
 
 export function mulberry32(a) {
@@ -120,7 +120,7 @@ class Area {
   toWorld(u, v) { return { x: this.ox + u * this.cos + v * this.sin, z: this.oz - u * this.sin + v * this.cos }; }
   u(x, z) { return (x - this.ox) * this.cos - (z - this.oz) * this.sin; }
   v(x, z) { return (x - this.ox) * this.sin + (z - this.oz) * this.cos; }
-  near(x, z) { return this.polys.some((p) => polyDist(p, x, z, 90) < 90); }
+  near(x, z) { return this.polys.some((p) => frameDist(p, x, z) < 90 && polyDist(p, x, z, 90) < 90); }
 
   /** from/to name the run a branch leaves and rejoins; without them it goes from the top to the bottom. */
   addRun({ id, no, name, note, level, half, pitches, path, from, to, H }) {
@@ -219,27 +219,34 @@ function runDist(o, u) { return Math.abs(u - o.x) * o.cos - o.half; }
 const spot = { x: 0, z: 0 };
 function polyDist(p, x, z, limit = Infinity) {
   let out = -Infinity;
-  for (const [ax, az, , , nx, nz] of p) { const d = (x - ax) * nx + (z - az) * nz; if (d > out) out = d; }
+  for (let i = 0; i < p.length; i++) { const e = p[i], d = (x - e[0]) * e[4] + (z - e[1]) * e[5]; if (d > out) out = d; }
   if (out <= 0) { spot.x = x; spot.z = z; return 0; }
   if (out > limit) return out;
   let best = Infinity;
-  for (const [ax, az, dx, dz, , , len2] of p) {
-    const t = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1), cx = ax + dx * t, cz = az + dz * t, d = (x - cx) ** 2 + (z - cz) ** 2;
+  for (let i = 0; i < p.length; i++) {
+    const e = p[i], ax = e[0], az = e[1], dx = e[2], dz = e[3], len2 = e[6], t = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1), cx = ax + dx * t, cz = az + dz * t, d = (x - cx) ** 2 + (z - cz) ** 2;
     if (d < best) { best = d; spot.x = cx; spot.z = cz; }
   }
   return Math.sqrt(best);
+}
+/** Never more than the distance to the outline: how far x, z is from the upright frame around it. Quick. */
+function frameDist(p, x, z) {
+  const f = p.frame, dx = Math.max(f[0] - x, 0, x - f[1]), dz = Math.max(f[2] - z, 0, z - f[3]);
+  return dx && dz ? Math.sqrt(dx * dx + dz * dz) : dx + dz;
 }
 /** Edges with outward normals from corner points, in either order. */
 function outline(points) {
   let area = 0;
   points.forEach(([ax, az], i) => { const [bx, bz] = points[(i + 1) % points.length]; area += ax * bz - bx * az; });
   const s = Math.sign(area);
-  return points.map(([ax, az], i) => { const [bx, bz] = points[(i + 1) % points.length], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); return [ax, az, dx, dz, (s * dz) / l, (-s * dx) / l, l * l]; });
+  const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]), edges = points.map(([ax, az], i) => { const [bx, bz] = points[(i + 1) % points.length], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); return [ax, az, dx, dz, (s * dz) / l, (-s * dx) / l, l * l]; });
+  edges.frame = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  return edges;
 }
 /** The mountain somebody is on, or the closest one. */
 export function areaAt(x, z) {
   let best = kronplatz, dist = Infinity;
-  for (const a of areas) for (const p of a.polys) { const d = polyDist(p, x, z); if (d < dist) { dist = d; best = a; } }
+  for (const a of areas) for (const p of a.polys) { if (frameDist(p, x, z) >= dist) continue; const d = polyDist(p, x, z); if (d < dist) { dist = d; best = a; } }
   return best;
 }
 
@@ -295,13 +302,15 @@ export const LINKS = [ // tracks across the benches: x, z, x, z, half width
   [-620, -40, -240, 5, 9], [-240, -30, 60, 15, 10], [60, -30, 222, 10, 10], [222, -35, 545, 10, 9],
   [-80, 20, -190, 100, 10], [-195, 650, -90, 720, 10], [-265, 700, 60, 735, 9], [60, 690, 222, 730, 9], [222, 690, 590, 735, 9],
   ...VALLEY,
+  ...LIFT_LINES.filter((l) => DRAGS.includes(l.kind)).map(({ a, b }) => [a.x, a.z, b.x, b.z, 4.5]), // the snow under a drag lift
   ...Object.values(TRACKS).flatMap(([id, half, ...pts]) => pts.slice(1).map((b, i) => { const a = areaById[id || 'kronplatz'], p = a.toWorld(...pts[i]), q = a.toWorld(...b); return [p.x, p.z, q.x, q.z, half]; })),
 ];
 
 function segmentDist(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;
   const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+  const ex = x - ax - dx * t, ez = z - az - dz * t;
+  return Math.sqrt(ex * ex + ez * ez);
 }
 const boxDist = (x, z, x0, x1, z0, z1) => {
   const dx = Math.max(x0 - x, x - x1), dz = Math.max(z0 - z, z - z1);
@@ -319,7 +328,8 @@ const clearDist = (x, z) => {
 
 // Level ground under stations and huts, blended into the slope around it.
 const PADS = [
-  ...LIFT_LINES.flatMap((l) => [l.a, l.b]).filter((p) => !(Math.abs(p.x) < 300 && (p.z <= -1400 || p.z >= 1380 && p.z < 1600))).map((p) => ({ x: p.x, z: p.z, r: 19, outer: 44 })),
+  ...LIFT_LINES.filter((l) => DRAGS.includes(l.kind)).flatMap((l) => [l.a, l.b]).map((p) => ({ x: p.x, z: p.z, r: 9, outer: 28 })),
+  ...LIFT_LINES.filter((l) => !DRAGS.includes(l.kind)).flatMap((l) => [l.a, l.b]).filter((p) => !(Math.abs(p.x) < 300 && (p.z <= -1400 || p.z >= 1380 && p.z < 1600))).map((p) => ({ x: p.x, z: p.z, r: 19, outer: 44 })),
   ...HUTS.map((h) => ({ x: h.x, z: h.z, r: 14, outer: 34 })),
 ];
 /** Things sorted into squares, so a lookup only sees the few around it. */
@@ -379,11 +389,12 @@ function kronplatzHeight(x, z) {
 kronplatz.natural = kronplatzHeight;
 
 // Every mountain shapes its own outline; between them the ground is a blend of the edges around.
-const SHAPES = [...areas.flatMap((a) => a.polys.map((poly) => ({ dist: (x, z) => polyDist(poly, x, z), h: (x, z) => a.natural(x, z), d: 0, x: 0, z: 0 }))),
+const SHAPES = [...areas.flatMap((a) => a.polys.map((poly) => ({ poly, dist: (x, z) => polyDist(poly, x, z), h: (x, z) => a.natural(x, z), d: 0, x: 0, z: 0 }))),
   { dist(x, z) { spot.x = x; spot.z = z; return Math.max(0, lakeDist(x, z)); }, h: () => LAKE.h, d: 0, x: 0, z: 0 }];
 function naturalHeight(x, z) {
   let near = Infinity;
   for (const s of SHAPES) {
+    if (s.poly && frameDist(s.poly, x, z) * 0.119 > near) { s.d = Infinity; continue; } // too far to count, see below
     s.d = s.dist(x, z);
     if (s.d <= 0) return s.h(x, z);
     s.x = spot.x; s.z = spot.z; near = Math.min(near, s.d);
@@ -481,6 +492,8 @@ const redKickers = [
   ...onRun('partizan', [[-640, 7, 12, 8, 2], [-160, -7, 13, 9, 2.4], [560, 7, 14, 9, 2.6]]), ...onRun('ogorjelica2', [[-480, 7, 13, 8, 2.2], [240, -7, 14, 8, 2.4]]),
   ...onRun('gospinca', [[-560, 7, 12, 8, 2], [-60, -8, 13, 9, 2.4], [480, 8, 14, 9, 2.8]]), ...onRun('krzisce', [[-420, -6, 13, 8, 2.2], [220, 6, 14, 8, 2.4]]),
   ...onRun('orlove', [[-840, 8, 12, 8, 2], [-640, -8, 13, 9, 2.4], [-380, 9, 15, 10, 3], [-200, -9, 14, 9, 2.6]]),
+  ...onRun('familien', [[-1190, 9, 12, 8, 2], [-1020, -9, 13, 9, 2.4], [-860, 9, 14, 9, 2.8], [-700, -8, 14, 9, 2.6], [-420, 8, 13, 8, 2.2]]), ...onRun('scheibel', [[-620, 7, 12, 8, 2], [-430, -7, 13, 8, 2.2]]), ...onRun('tressdorfer', [[-900, 7, 13, 8, 2.2], [-480, -7, 14, 8, 2.4]]), ...onRun('leitern', [[900, 7, 13, 8, 2.2]]),
+  ...onRun('gipfel', [[-660, -8, 13, 9, 2.4], [-480, 9, 14, 9, 2.8], [-300, -8, 14, 9, 2.6], [280, 8, 13, 8, 2.2], [460, -8, 13, 8, 2.2]]), ...onRun('talabfahrt', [[-640, 7, 12, 8, 2], [520, -7, 14, 8, 2.4]]),
 ];
 
 const table = (z, up, flat, down, W, H, kind = 'table') => new Feature(kind, 'table', PARK.x + 29, z + 40, 0, up + flat + down, W, H, { up, flat });
@@ -523,7 +536,7 @@ export const wild = [
   ...WILDS.flatMap((w, i) => wildFeatures(50 + i, 45, (rnd) => ({ x: w.x0 + 200 + rnd() * (w.x1 - w.x0 - 400), z: w.z0 + 300 + rnd() * (w.z1 - w.z0 - 500) }), fall)),
 ];
 /** Mogul fields along one edge of steep runs, clear of races and lifts. */
-export const moguls = [['sylvester', -300, 1], ['herrnegg', -1030, -1], ['lorenzi', 330, -1], ['ogorjelica', 140, 1], ['rajska', -610, 1], ['skocine', 90, -1], ['skocine2', -40, -1], ['zvoh', -860, 1], ['krvavec', -30, -1], ['krzisce', 790, 1], ['njivice', -820, 1], ['graben', 240, 1], ['konta', -630, 1], ['zadnji', -660, -1]].map(([id, v, side]) => {
+export const moguls = [['sylvester', -300, 1], ['herrnegg', -1030, -1], ['lorenzi', 330, -1], ['ogorjelica', 140, 1], ['rajska', -610, 1], ['skocine', 90, -1], ['skocine2', -40, -1], ['zvoh', -860, 1], ['krvavec', -30, -1], ['krzisce', 790, 1], ['njivice', -820, 1], ['graben', 240, 1], ['konta', -630, 1], ['zadnji', -660, -1], ['hohe', -960, 1], ['hohe', -860, -1], ['trogkofel', -520, 1], ['garnitzen', -500, -1], ['kamm', -330, 1], ['thurntaler', -330, -1]].map(([id, v, side]) => {
   const r = runById[id], a = r.at(v), b = r.at(v + 70), w = side * (r.half(v + 35) - 8), yaw = Math.atan2(b.x - a.x, b.z - a.z);
   return Object.assign(new Feature('moguls', 'moguls', a.x + Math.cos(yaw) * w, a.z - Math.sin(yaw) * w, yaw, 70, 12, 0.62), { run: r, v });
 });

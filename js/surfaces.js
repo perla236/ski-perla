@@ -74,6 +74,8 @@ export function snowMaterial(plain, extra = {}, heap = false) {
     vertexTop: 'attribute float groom; attribute float wood; varying float vGroom, vWood; varying vec2 vRun; varying vec3 vW, vWN;',
     vertex: WORLD_POS + (plain ? 'vGroom = 3.0; vWood = 0.0; vRun = vec2(0.0);' : 'vGroom = groom; vWood = wood; vRun = uv;'),
     top: `varying float vGroom, vWood; varying vec2 vRun; varying vec3 vW, vWN; float gGroomed, gIce, gRock, gNear;
+      // The same as texture2D, for places only some points go to.
+      vec4 detail(vec2 q, vec2 x, vec2 y) { return textureGrad(uDetail, q, x, y); }
       float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }`,
     color: `
       float dist = length(vViewPosition); gNear = 1.0 - smoothstep(25.0, 150.0, dist);
@@ -84,12 +86,15 @@ export function snowMaterial(plain, extra = {}, heap = false) {
       float steep = 1.0 - WN.y; gRock = 0.0;
       diffuseColor.rgb *= mix(0.9, 1.03, n3.a) * mix(0.965, 1.02, n2.a);
       #ifdef FINE
-        vec4 rockA = texture2D(uDetail, vec2((vW.x + vW.z) / 17.0, vW.y / 6.0)), rockB = texture2D(uDetail, vec2((vW.x - vW.z) / 3.7, vW.y / 1.3));
+        vec3 wx = dFdx(vW), wy = dFdy(vW); vec4 rockA = vec4(0.5), rockB = vec4(0.5);
+        // Too flat for rock, whatever the grain says: most of the mountain.
+        if (${heap ? 'false' : 'steep + (n2.a - 0.5) * 0.34 > 0.1 && gGroomed < 1.0 && gIce < 1.0'}) {
+        rockA = detail(vec2((vW.x + vW.z) / 17.0, vW.y / 6.0), vec2((wx.x + wx.z) / 17.0, wx.y / 6.0), vec2((wy.x + wy.z) / 17.0, wy.y / 6.0)); rockB = detail(vec2((vW.x - vW.z) / 3.7, vW.y / 1.3), vec2((wx.x - wx.z) / 3.7, wx.y / 1.3), vec2((wy.x - wy.z) / 3.7, wy.y / 1.3));
         gRock = smoothstep(0.27, 0.37, steep + (n2.a - 0.5) * 0.34 + (rockA.a - 0.5) * 0.24 + (rockB.b - 0.5) * 0.12 - 0.02) * (1.0 - gGroomed) * (1.0 - gIce)${heap ? ' * 0.0' : ''};
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.06, 0.062, 0.072), vec3(0.3, 0.285, 0.27), rockA.a * 0.55 + rockB.a * 0.45) * (0.45 + 1.1 * rockB.b) * (0.7 + 0.5 * smoothstep(0.3, 0.6, fract(vW.y / 2.6 + rockA.a * 1.4))), gRock);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.06, 0.062, 0.072), vec3(0.3, 0.285, 0.27), rockA.a * 0.55 + rockB.a * 0.45) * (0.45 + 1.1 * rockB.b) * (0.7 + 0.5 * smoothstep(0.3, 0.6, fract(vW.y / 2.6 + rockA.a * 1.4))), gRock); }
         // Ice: dark and clear, with white cracks
-        vec2 iq = vW.xz + (n2.rg - 0.5) * 6.0; float crack = smoothstep(0.009, 0.0, abs(texture2D(uDetail, iq / vec2(150.0, 34.0)).a - 0.5)) * 0.8 + smoothstep(0.007, 0.0, abs(texture2D(uDetail, iq.yx / vec2(120.0, 27.0)).a - 0.47)) * 0.55 + smoothstep(0.02, 0.0, abs(texture2D(uDetail, vW.xz / 19.0).a - 0.53)) * 0.14 * gNear;
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.33, 0.45), vec3(0.75, 0.86, 0.92), clamp(crack + smoothstep(0.5, 0.75, n3.a) * 0.8, 0.0, 1.0)), gIce);
+        vec2 iq = vW.xz + (n2.rg - 0.5) * 6.0, ix = dFdx(iq), iy = dFdy(iq); if (gIce > 0.0) { float crack = smoothstep(0.009, 0.0, abs(detail(iq / vec2(150.0, 34.0), ix / vec2(150.0, 34.0), iy / vec2(150.0, 34.0)).a - 0.5)) * 0.8 + smoothstep(0.007, 0.0, abs(detail(iq.yx / vec2(120.0, 27.0), ix.yx / vec2(120.0, 27.0), iy.yx / vec2(120.0, 27.0)).a - 0.47)) * 0.55 + smoothstep(0.02, 0.0, abs(detail(vW.xz / 19.0, wx.xz / 19.0, wy.xz / 19.0).a - 0.53)) * 0.14 * gNear;
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.33, 0.45), vec3(0.75, 0.86, 0.92), clamp(crack + smoothstep(0.5, 0.75, n3.a) * 0.8, 0.0, 1.0)), gIce); }
       #endif
       // The machine leaves lanes about five metres wide.
       float lane = abs(fract(vRun.x / 5.2) - 0.5) * 2.0;
@@ -101,7 +106,8 @@ export function snowMaterial(plain, extra = {}, heap = false) {
     normal: `
       { vec3 N = normalize(vWN) ${extra.side === THREE.DoubleSide ? '* faceDirection' : ''}; float loose = (1.0 - gGroomed) * (1.0 - gIce);
       #ifdef FINE
-        vec2 a = texture2D(uDetail, vW.xz / 3.1).rg - 0.5, b = texture2D(uDetail, vec2(vW.x / 11.0, vW.z / 4.3)).rg - 0.5, c = texture2D(uDetail, vW.zx / 0.83).rg - 0.5;
+        vec2 a = vec2(0.0), b = texture2D(uDetail, vec2(vW.x / 11.0, vW.z / 4.3)).rg - 0.5, c = vec2(0.0);
+        if (gNear > 0.0) a = detail(vW.xz / 3.1, wx.xz / 3.1, wy.xz / 3.1).rg - 0.5; if (dist < 22.0) c = detail(vW.zx / 0.83, wx.zx / 0.83, wy.zx / 0.83).rg - 0.5;
         N.xz += (a * 0.3 * gNear + b * 0.34 * (0.35 + 0.65 * gNear) + c * 0.22 * (1.0 - smoothstep(4.0, 22.0, dist))) * mix(0.16, 1.0, loose);
         N.xz += ((rockA.rg - 0.5) * 1.3 + (rockB.rg - 0.5) * 1.9 * gNear) * gRock;
         // Wind ripples in loose snow, and loose snow running over the ground when it blows
@@ -263,7 +269,7 @@ export function treeShade() {
     vertexShader: `attribute vec2 slope; uniform vec3 uSun; uniform vec4 uShadow; varying vec2 vQ; varying float vD, vIn;
       void main() { vec3 o = instanceMatrix[3].xyz; float s = length(instanceMatrix[0].xyz); vec2 d = -uSun.xz / max(length(uSun.xz), 0.001); float len = min(7.4 * length(uSun.xz) / max(uSun.y, 0.1), 19.0) * s;
         vec2 p = vec2(d.y, -d.x) * position.x * 2.3 * s + d * (position.y * (len + 2.0 * s) - 2.0 * s); vQ = vec2(position.x, position.y);
-        vec4 w = vec4(o.x + p.x, o.y + 0.25 * s + dot(slope, p) + 0.16, o.z + p.y, 1.0); vIn = smoothstep(uShadow.w * 0.72, uShadow.w * 0.98, length(o - uShadow.xyz)); w = viewMatrix * w; vD = -w.z; gl_Position = projectionMatrix * w; }`,
+        vec4 w = vec4(o.x + p.x, o.y + 0.25 * s + dot(slope, p) + 0.16, o.z + p.y, 1.0); vIn = smoothstep(uShadow.w * 0.72, uShadow.w * 0.98, length(o - uShadow.xyz)); w = viewMatrix * w; vD = -w.z; gl_Position = vIn > 0.0 ? projectionMatrix * w : vec4(2.0, 2.0, 2.0, 1.0); /* where the real shadows are there is nothing to paint */ }`,
     fragmentShader: `uniform float uFog, uSunLight; varying vec2 vQ; varying float vD, vIn;
       void main() { float w = (1.0 - vQ.y) * 0.95 + 0.03, a = smoothstep(w, w * 0.45, abs(vQ.x)) * smoothstep(0.0, 0.12, vQ.y) * 0.5 * uSunLight + smoothstep(1.0, 0.0, length(vec2(vQ.x, (vQ.y - 0.16) * 6.0))) * 0.16; a *= vIn * exp(-uFog * uFog * vD * vD);
         if (a < 0.01) discard; gl_FragColor = vec4(0.035, 0.07, 0.16, a); }`,

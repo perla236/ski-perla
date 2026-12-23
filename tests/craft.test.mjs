@@ -12,7 +12,7 @@ const board = (kind, x, z, yaw = 0) => { const p = new Player('ski'); p.placeAt(
 const G = W.areaById.kronplatz;
 
 test('rental stands are on open ground, one per mountain and one on top', () => {
-  assert.equal(C.stands.length, 5);
+  assert.equal(C.stands.length, 7);
   for (const s of C.stands) {
     console.log(s.name, s.x | 0, s.z | 0, 'height', s.y | 0);
     for (const q of [s, s.heli, s.sled]) { assert.ok(!W.contact(q.x, W.surfaceHeight(q.x, q.z) + 0.4, q.z, 1.2), s.name); assert.ok(W.surfaceNormal(q.x, q.z, new Player().up).y > 0.9, s.name); }

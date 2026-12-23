@@ -5,9 +5,10 @@ import { gearPicture } from './pictures.js';
 import { levelOf } from './economy.js';
 import { LEAGUES, MODES } from './duel.js';
 import { nice } from './hud.js';
+import { clockText } from './races.js';
 
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-const TABS = { goals: 'Izazovi', deals: 'Sponzori', season: 'Sezona', duels: 'Dvoboji' };
+const TABS = { goals: 'Izazovi', best: 'Rekordi', deals: 'Sponzori', season: 'Sezona', duels: 'Dvoboji' };
 const ABOUT = { battle: 'Tri runde trikova. Zbroj najboljih comba odlučuje, a runda može tražiti grab, rotaciju ili flip.', showdown: 'Osam vozača, tri runde: radar, trikovi i sprint. Nakon prve ostaje pet, nakon druge tri.' };
 /** "još 5 h 12 min" */
 const wait = (s) => (s >= 172800 ? `još ${Math.floor(s / 86400)} dana` : s >= 3600 ? `još ${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `još ${Math.max(1, Math.ceil(s / 60))} min`);
@@ -66,6 +67,19 @@ export class CareerPage {
     for (let n = 1; n <= TIERS; n++) { const { money, items } = tierPrize(s.n, n), box = el('div', '', (n <= s.tier ? 'have ' : '') + (items.length ? 'big' : '')); box.append(el('small', String(n))); for (const id of items) box.append(gearPicture(this.profile, byId[id].slot, id)); if (money) box.append(el('b', `${nice(money)} €`)); box.title = items.map((id) => byId[id].name).join(', '); list.append(box); }
     out.push(list, el('p', 'Bodove donose izazovi, ugovori, dvoboji i utrke. Oprema ostaje tvoja i kad sezona završi.'), this.head('Poredak sezone'));
     const table = el('table', '', 'people'); career.board(this.nick()).slice(0, 10).forEach(([name, sp, me], n) => { const tr = el('tr', '', me ? 'me' : ''); tr.append(el('td', `${n + 1}.`), el('td', name), el('td', nice(sp))); table.append(tr); }); out.push(table);
+    return out;
+  }
+  /** The best of the crew on every run. */
+  best() {
+    const { crew, records } = this, value = (id, v) => (id === 'combo' ? `${nice(v)} bodova` : clockText(v)), out = [this.head('Rekordi ekipe')];
+    const why = { off: 'Zajednički rekordi rade kad postoji Google tablica. Ovdje su tvoji i od igrača koje si sreo.', old: 'Skripta u Google tablici je stara. Zamijeni je prema google/UPUTE.md, pa će ovdje biti rekordi cijele ekipe.', lost: 'Tablica se ne javlja. Ovdje su tvoji rezultati i od igrača koje si sreo.', wait: 'Učitavam rekorde…' }[crew.state];
+    out.push(el('p', why || (crew.me ? 'Tvoje najbolje vrijeme samo ide ekipi, zajedno s duhom.' : 'Prijavi se na račun da i tvoji rezultati uđu.')));
+    for (const { id, name } of this.courses) {
+      const rows = records.board(id, this.nick()), box = el('section', '', 'deal record'), mine = rows.findIndex((r) => r[2]); if (!rows.length) { box.append(this.head(name, 'još nitko')); out.push(box); continue; }
+      const place = crew.board[id]?.me?.[0] > 10 ? crew.board[id].me[0] : mine + 1; box.append(this.head(name, mine < 0 ? 'nisi još vozio' : `ti si ${place}.`));
+      const table = el('table', '', 'people'), show = this.wide === id ? rows : rows.slice(0, 3); show.forEach(([nick, v, me], i) => { const tr = el('tr', '', me ? 'me' : ''), who = el('td', nick); who.translate = false; tr.append(el('td', `${me ? place : i + 1}.`), who, el('td', value(id, v)), el('td', i ? (id === 'combo' ? '' : `+${(v - rows[0][1]).toFixed(2).replace('.', ',')} s`) : '')); table.append(tr); }); box.append(table);
+      if (rows.length > 3) box.append(this.button(this.wide === id ? 'Manje' : `Svi (${rows.length})`, () => { this.wide = this.wide === id ? '' : id; this.draw(); }, 'plain')); out.push(box);
+    }
     return out;
   }
   duels() {

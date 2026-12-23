@@ -77,7 +77,7 @@ export const flags = [-40, -28, 26, 38].map((x) => ({ x, z: -1486, y: getTerrain
 for (const f of flags) post(f.x, f.z, 0.1, 9, 'pylon');
 
 // Snow guns along the edges of the main runs
-export const guns = [['sylvester', -1040, 1], ['sylvester', -300, -1], ['sylvester', 480, 1], ['herrnegg', -520, 1], ['herrnegg', 560, 1], ['panorama', -920, -1], ['panorama', 860, -1], ['graziani', -200, 1], ['graziani', 900, 1], ['ogorjelica', -200, 1], ['rajska', 300, -1], ['trnovo', 500, 1], ['krvavec', 450, 1], ['gospinca', -500, -1], ['krzisce', 100, 1], ['orlove', -560, -1], ['konta', -600, 1], ['olang', -820, 1], ['olang', 300, 1], ['erta', -300, 1], ['piculin', 1000, 1]]
+export const guns = [['sylvester', -1040, 1], ['sylvester', -300, -1], ['sylvester', 480, 1], ['herrnegg', -520, 1], ['herrnegg', 560, 1], ['panorama', -920, -1], ['panorama', 860, -1], ['graziani', -200, 1], ['graziani', 900, 1], ['ogorjelica', -200, 1], ['rajska', 300, -1], ['trnovo', 500, 1], ['krvavec', 450, 1], ['gospinca', -500, -1], ['krzisce', 100, 1], ['orlove', -560, -1], ['konta', -600, 1], ['leitern', -500, 1], ['leitern', 900, -1], ['carnia', 500, 1], ['fis', -400, -1], ['familien', -1100, 1], ['tressdorfer', -300, -1], ['talabfahrt', 300, -1], ['gipfel', -600, 1], ['gipfel', 700, 1], ['olang', -820, 1], ['olang', 300, 1], ['erta', -300, 1], ['piculin', 1000, 1]]
   .map(([id, z, side]) => { const r = runById[id], p = r.at(z, side, side * 3.2); return { x: p.x, z: p.z, y: getTerrainHeight(p.x, p.z), yaw: r.area.yaw - side * 1.2 }; });
 for (const g of guns) post(g.x, g.z, 0.5, 2.6, 'pylon');
 
@@ -140,10 +140,11 @@ export const signposts = [
   { x: -212, z: 690, boards: [to('panorama', -0.1), ['LORENZI', GREY, -1.5]] },
   ...areas.slice(1).map((a) => {
     // At the top of every mountain, one board for each run that starts there.
-    const p = a.toWorld(a.id === 'krvavec' ? -310 : a.id === 'vogel' ? 0 : 200, a.V[0] - 22), here = a.runs.filter((r) => !r.from).map((r) => ({ r, w: r.at(a.V[0] + 60) })).sort((m, n) => Math.hypot(m.w.x - p.x, m.w.z - p.z) - Math.hypot(n.w.x - p.x, n.w.z - p.z)).slice(0, 5);
+    const p = a.toWorld({ krvavec: -310, vogel: 0, nassfeld: 255, sillian: 140 }[a.id] ?? 200, a.V[0] - 22), here = a.runs.filter((r) => !r.from).map((r) => ({ r, w: r.at(a.V[0] + 60) })).sort((m, n) => Math.hypot(m.w.x - p.x, m.w.z - p.z) - Math.hypot(n.w.x - p.x, n.w.z - p.z)).slice(0, 5);
     return { ...p, boards: here.map(({ r, w }) => to(r.id, Math.atan2(w.x - p.x, w.z - p.z))) };
   }),
   { x: -345, z: 1488, boards: [['JAHORINA', 0x1f7a4a, -Math.PI / 2]] }, { x: 262, z: 1488, boards: [['KRVAVEC', 0x1f7a4a, Math.PI / 2]] }, { x: -178, z: 1592, boards: [['JEZERO I VOGEL', 0x1f7a4a, -0.2]] },
+  { x: -1040, z: 7868, boards: [['SILLIAN', 0x1f7a4a, Math.PI / 2]] }, { x: 742, z: 7868, boards: [['NASSFELD', 0x1f7a4a, -Math.PI / 2]] }, { ...areaById.vogel.toWorld(70, -1085), boards: [['NASSFELD', 0x1f7a4a, -0.6]] },
   { x: -48, z: 1376, boards: [['KRONPLATZ I', GREY, -0.6], ['SELO', 0xc98d57, 0]] },
 ];
 for (const s of signposts) { s.y = getTerrainHeight(s.x, s.z); post(s.x, s.z, 0.12, 3, 'pylon'); }
@@ -153,7 +154,7 @@ export const gates = [
   { x: START.x, z: START.z + 26, half: 17, label: 'KRONPLATZ', color: '#ff2e88' },
   { x: runById.sylvester.x(WORLD.finishZ), z: WORLD.finishZ + 12, half: 18, label: 'CILJ', color: '#19e0ff' },
   { x: runById.erta.x(-655), z: -655, half: 12, label: 'ERTA', color: '#ff4b4b' },
-  ...[['olimpik', -930, 'OLIMPIK', '#ff4b4b'], ['skocine2', -930, 'SKOČINE', '#ffd23f'], ['zvoh2', -930, 'ZVOH', '#ff9d2e'], ['graben', -930, 'GRABEN', '#7dff6b']].map(([id, v, label, color]) => { const p = runById[id].at(v); return { x: p.x, z: p.z, yaw: p.yaw, half: runById[id].half(v) - 1, label, color }; }),
+  ...[['olimpik', -930, 'OLIMPIK', '#ff4b4b'], ['skocine2', -930, 'SKOČINE', '#ffd23f'], ['zvoh2', -930, 'ZVOH', '#ff9d2e'], ['graben', -930, 'GRABEN', '#7dff6b'], ['trogkofel', -1325, 'TROGKOFEL', '#ff4b4b'], ['fis', -1325, 'FIS', '#19e0ff'], ['gipfel', -985, 'GIPFEL', '#ffd23f']].map(([id, v, label, color]) => { const p = runById[id].at(v); return { x: p.x, z: p.z, yaw: p.yaw, half: runById[id].half(v) - 1, label, color }; }),
 ];
 for (const g of gates) {
   g.y = getTerrainHeight(g.x, g.z);

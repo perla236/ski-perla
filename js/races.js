@@ -20,6 +20,11 @@ const LIST = [
   ['zvoh', 'ZVOH SPUST', 'zvoh', -900, 940, 130, 0.45, [80, 92, 115]],
   ['gospinca', 'GOSPINCA SLALOM', 'gospinca', -900, 300, 70, 0.45, [54, 62, 80]],
   ['graben', 'ŽAGARJEV MARATON', 'graben', -900, 940, 120, 0.4, [100, 114, 142]],
+  ['carnia', 'CARNIA MARATON', 'carnia', -1290, 1290, 150, 0.42, [118, 136, 172]],
+  ['fis', 'FIS SUPER-G', 'fis', -1290, 500, 105, 0.45, [108, 124, 156]],
+  ['trogkofel', 'TROGKOFEL SPUST', 'trogkofel', -1290, 290, 120, 0.4, [69, 80, 106]],
+  ['gipfel', 'THURNTALER SLALOM', 'gipfel', -990, 380, 62, 0.45, [62, 71, 90]],
+  ['talabfahrt', 'SILLIAN SPUST', 'talabfahrt', -990, 960, 130, 0.45, [74, 86, 112]],
 ];
 const onRun = (run, v, side) => ({ ...run.at(v, side), v });
 

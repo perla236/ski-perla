@@ -25,10 +25,12 @@ const JAMS = [
   { place: 'PANORAMA', ...at('panorama', -1030), r: 240, start: at('panorama', -1270) },
   { place: 'ORLOVE GLAVE', ...at('orlove', -520), r: 380, start: at('orlove', -900) },
   { place: 'GOSPINCA', ...at('gospinca', -310), r: 330, start: at('gospinca', -620) },
+  { place: 'WATSCHIGER ALM', ...at('familien', -950), r: 380, start: at('familien', -1330) },
+  { place: 'THURNTALER', ...at('gipfel', -560), r: 380, start: at('gipfel', -1000) },
 ];
-const TRAPS = [['sylvester', -70, -430], ['rajska', -440, -760], ['zvoh', -720, -960], ['skocine', 280, -40], ['graben', -500, -800], ['ogorjelica2', 270, -20]];
-const CHASES = [['sylvester', -1250], ['graziani', -1200], ['trnovo', -900], ['gospinca', -900], ['orlove', -930], ['skocine', -900], ['krzisce', -900]];
-const SLIDES = [['sylvester', -390], ['ogorjelica', -880], ['zvoh', -930], ['graben', -780], ['skocine', -670], ['krvavec', -880]]; // places where a clean run stays ahead of it
+const TRAPS = [['sylvester', -70, -430], ['rajska', -440, -760], ['zvoh', -720, -960], ['skocine', 280, -40], ['graben', -500, -800], ['ogorjelica2', 270, -20], ['trogkofel', -890, -1220], ['gipfel', 690, 360], ['talabfahrt', 450, 120]];
+const CHASES = [['sylvester', -1250], ['graziani', -1200], ['trnovo', -900], ['gospinca', -900], ['orlove', -930], ['skocine', -900], ['krzisce', -900], ['carnia', -1250], ['leitern', -1250], ['talabfahrt', -1000], ['gipfel', -1000]];
+const SLIDES = [['sylvester', -390], ['ogorjelica', -880], ['zvoh', -930], ['graben', -780], ['skocine', -670], ['krvavec', -880], ['leitern', -1280], ['talabfahrt', -960]]; // places where a clean run stays ahead of it
 
 /** Kinds in the order they come: every third is a mass race, the rest take turns. */
 export function kindAt(n) {

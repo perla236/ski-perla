@@ -21,7 +21,7 @@ Nazivi gumba su na engleskom, u zagradi je kako otprilike pišu na hrvatskom.
 1. Gore, pokraj gumba **Run** (Pokreni), izaberi funkciju **postavi** i klikni **Run**.
 2. Google pita za dopuštenje: **Review permissions** → izaberi svoj račun.
 3. Piše da Google nije provjerio aplikaciju. To je zato što je skripta tvoja i nova. Klikni **Advanced** (Napredno) → **Go to … (unsafe)** → **Allow** (Dopusti).
-4. U tablici se pojavi list `Igraci`. Skripta smije dirati samo tu tablicu, ništa drugo na tvom Driveu.
+4. U tablici se pojave listovi `Igraci` i `Rekordi`. Skripta smije dirati samo tu tablicu, ništa drugo na tvom Driveu.
 
 ## 4. Link
 
@@ -45,7 +45,20 @@ Zatim cijelu mapu ponovno stavi na GitHub Pages.
 
 **Nikome ne šalji lozinku svog Google računa ni ključeve.** Ne trebaju ni meni ni igri.
 
+## Već imaš tablicu? Zamijeni samo skriptu
+
+Zajednički rekordi i duhovi trebaju novu skriptu. Računi ostaju kakvi jesu, a link ostaje isti.
+
+1. Otvori svoju tablicu, pa **Extensions → Apps Script**.
+2. Obriši sve iz velikog polja, zalijepi cijelu novu `google/skripta.gs` i klikni disketu.
+3. Gore desno **Deploy → Manage deployments** (Upravljanje implementacijama) → olovka.
+4. Pod **Version** izaberi **New version** (Nova verzija) → **Deploy**. Nemoj raditi "New deployment", jer bi dobio drugi link.
+
+Provjera: u igri otvori Izazovi → Rekordi. Više ne smije pisati da je skripta stara.
+
 ## Dobro je znati
+
+- List `Rekordi` ima jedan redak po igraču i stazi. Ako netko ima sumnjiv rezultat, samo obriši cijeli taj redak.
 
 - Računi koje već imate u pregledniku prijeđu u tablicu sami, prvi put kad se prijavite.
 - U tablici vidiš imena, iskustvo i novac. Lozinke ne vidiš, samo otisak iz kojeg se ne može pročitati.

@@ -112,7 +112,12 @@ export const FOOD = Object.fromEntries([
   dish('jota', 'Jota', 9, 50, 30, null, { cure: 10 }),
   dish('strukli', 'Štruklji sa skutom', 8, 20, 50),
   dish('gulas', 'Gulaš sa žgancima', 13, 55, 40, null, { cure: 8 }),
+  // Nassfeld and Sillian: Carinthia and East Tyrol
+  dish('kasnudln', 'Kasnudln s metvicom', 12, 40, 50, null, { cure: 8 }),
+  dish('frigga', 'Frigga sa špekom', 13, 55, 40, null, { cure: 10 }),
+  dish('grostl', 'Tiroler Gröstl', 14, 55, 45, null, { cure: 8 }),
   // With alcohol
+  dish('zirben', 'Rakija od limbe', 4, 5, 10, brave(25, 90), { alc: 25 }),
   dish('pivo', 'Pivo', 5, 5, 15, null, { alc: 13 }),
   dish('vino', 'Kuhano vino', 9, 12, 15, brave(20, 120), { alc: 16 }),
   dish('hugo', 'Hugo spritz', 9, 0, 20, null, { alc: 14 }),
@@ -129,6 +134,8 @@ export const MENUS = {
   jahorina: ['cevapi', 'corba', 'grah', 'ustipci', 'caj', 'bkava', 'kakao', 'mlijeko', 'energija', 'pivo', 'vino', 'kuhana', 'sljivovica'],
   krvavec: ['gulas', 'jota', 'ricet', 'strukli', 'strudla', ...PUB, 'pivo', 'vino', 'borovnicevec', 'medica'],
   vogel: ['ricet', 'jota', 'grah', 'strukli', 'strudla', ...PUB, 'pivo', 'vino', 'borovnicevec', 'medica'],
+  nassfeld: ['frigga', 'kasnudln', 'gulas', 'smarn', 'strudla', ...PUB, 'pivo', 'vino', 'zirben', 'jager'],
+  sillian: ['grostl', 'knedle', 'schlutz', 'smarn', 'strudla', ...PUB, 'pivo', 'vino', 'zirben', 'hugo'],
   'GASSL APRÈS-SKI': ['burger', 'knedle', ...PUB, 'pivo', 'vino', 'hugo', 'bombardino', 'jager', 'sljivovica'],
   GIGGERALM: ['knedle', 'schlutz', 'smarn', 'burger', 'strudla', ...PUB, 'pivo', 'vino', 'hugo', 'jager'],
   PEKARA: ['krafna', 'strudla', 'caj', 'kava', 'kakao', 'mlijeko'], PIZZERIA: ['pizza', 'schlutz', 'kava', 'mlijeko', 'energija', 'pivo', 'hugo'], AMBULANTA: ['pregled', 'caj', 'mlijeko'], HITNA: ['pregled', 'caj', 'mlijeko'],

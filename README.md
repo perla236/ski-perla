@@ -67,8 +67,18 @@ Hrvatski ili engleski: gumbi na prijavi, u glavnom izborniku i u Postavkama. Pro
 - Utrke kreću s rozih krugova (E). Ostali u sobi dobiju poziv i ulaze s G, X odustaje. Promašena vrata nose 2 s.
 - Tab otvara ljestvicu: tvoji rezultati i rezultati igrača koje si sreo, spremljeni u ovom pregledniku.
 
+## Rekordi ekipe i duhovi
+- Izazovi, Rekordi: najbolji cijele ekipe na svakoj utrci i u combu. Za to treba Google tablica s novom skriptom (`google/UPUTE.md`) i prijava na račun. Gosti samo gledaju.
+- U običnim utrkama vozi i prozirni duh. U Postavkama biraš čiji: najboljeg, prvog ispred tebe, svoj ili nijedan. Na vratima piše koliko si ispred (zeleno) ili iza (crveno). Masovne utrke nemaju duha.
+- Kad ti netko skine rekord, igra ti javi tko i za koliko. Rezultati bez interneta šalju se kad se veza vrati.
+
+## Replay i foto
+- U (na mobitelu Pauza, Replay i foto) otvara zadnjih 20 sekundi: filmski kutovi, usporeno u skoku i padu.
+- Kamera: Film, Oko tebe (povuci, kotačić ili dva prsta) i Slobodna (WASD, Q / E dolje i gore). Zum i doba dana su klizači.
+- Slikaj sprema sliku, a Snimi video snima od tog trenutka do kraja. Na mobitelu se otvori dijeljenje. Ne radi tijekom utrke ni u kućama.
+
 ## Masovne utrke
-- Četiri zlatna kruga, po jedan na svakoj planini. E pokreće utrku. Ako ima drugih igrača, čeka se 20 s, a oni ulaze s G.
+- Šest zlatnih krugova, po jedan na svakoj planini. E pokreće utrku. Ako ima drugih igrača, čeka se 20 s, a oni ulaze s G.
 - Uvijek je 20 vozača: do 8 igrača, ostalo botovi. Staza je duga oko 3,5 km i traje oko 3 minute.
 - Vrata mijenjaju opremu u vožnji: skije, snowboard, trčanje, motorne sanjke. Sanjke u utrci su besplatne.
 - Guranje je dopušteno. Tko se nekome zaleti u leđa ga ruši, a vrlo jak sudar ruši oboje.
@@ -115,6 +125,8 @@ Pokreću se na kartici "Dvoboji". Ekipa u sobi ima 20 s da uđe tipkom G ili dod
 
 ## Ski pomoć
 - Kućice SKI POMOĆ (bijeli + na karti) su na svakoj planini. E ispred kućice počinje smjenu: sanjke odmah, helikopter od razine 3. Vozilo je besplatno.
+- Isto možeš u svakoj HITNI i AMBULANTI u selu: uđi, stani pred šalter i E. Biraš krpanje (25 €, puno zdravlje i trijezan si) ili posao na sanjkama ili u heliću.
+- Karta, Najbliža hitna: strelice te odvedu do najbliže.
 - Stigne poziv, strelice vode do unesrećenog. Stani kraj njega, E ga ukrca. Vozi ga na označenu HITNU ili AMBULANTU i E ga preda.
 - Plaća ovisi o putu, stanju pacijenta i nizu spašenih. Udarci i čekanje pogoršavaju stanje.
 - X završava smjenu kad god želiš, na mobitelu iz pauze.
@@ -139,8 +151,10 @@ Pokreću se na kartici "Dvoboji". Ekipa u sobi ima 20 s da uđe tipkom G ili dod
 - Teren i šuma se računaju na drugoj jezgri procesora (`js/groundworker.js`), sjene kuća i drveća crtaju se samo kad se nešto promijeni (`js/fast.js`), a odjeća prolaznika složi se dok si u izborniku. Zato vožnja ne trza.
 
 ## Planine
-Oko sela i jezera su četiri planine, spojene s četiri gondole koje voze u oba smjera. Između njih su divlji dijelovi bez staza. Enter te vraća na vrh planine na kojoj si, a glavni izbornik uvijek na Kronplatz.
+Na karti je šest planina, spojenih sa šest gondola koje voze u oba smjera: Kronplatz, Jahorina, Krvavec i Vogel oko sela i jezera, a južnije Nassfeld i Sillian. Između njih su divlji dijelovi bez staza. Enter te vraća na vrh planine na kojoj si, a glavni izbornik uvijek na Kronplatz.
 Jahorina, Krvavec i Vogel imaju stvarna imena staza i raspored po uzoru na prave karte, ali su smanjeni i teren je izmišljen.
+Nassfeld ima 15, a Sillian 10 staza s pravim brojevima, imenima, težinama i rasporedom (podaci: © OpenStreetMap suradnici, ODbL). Staze su kraće i ravnije nego u stvarnosti, a neke su produžene do doline.
+Tamo su i vučnice: sidro (T) i tanjur. Dođi na skijama ili dasci i stisni E. Vučnica te vuče po snijegu, a E usput te pusti.
 
 ### Kronplatz
 Pet staza od vrha do sela: Olang (zelena), Panorama i Graziani (plave), Sylvester i Herrnegg (crne).
@@ -148,7 +162,7 @@ Odvojci: Lorenzi (crvena), Erta, Pre da Peres i Piculin (crne).
 Dvije gondole (selo, sredina, vrh) i pet sjedežnica, većinom sa sredine staza. Devet birtija uz staze.
 
 ## Kod
-- `js/areas.js`: staze, žičare i kolibe na Jahorini, Krvavcu i Vogelu, gondole, jezero
+- `js/areas.js`: staze, žičare, vučnice i kolibe na svim planinama osim Kronplatza, gondole, jezero
 - `js/map.js`: velika karta i strelice; `js/route.js`: traženje puta
 - `js/world.js`: teren, staze, snowpark, šuma, zone, prepreke (sve iz jednog seeda)
 - `js/places.js`, `js/buildings.js`: raspored i crtanje sela, birtija, putokaza, topova za snijeg
@@ -171,6 +185,7 @@ Dvije gondole (selo, sredina, vrh) i pet sjedežnica, većinom sa sredine staza.
 - `js/touch.js`: joystick i gumbi na ekranu; `js/install.js`, `sw.js`, `manifest.webmanifest`, `icons/`: instalacija i rad bez interneta (`tools/icons.mjs` crta ikone)
 - `js/craft.js`: vožnja sanjki, let, slijetanje i mjesta najma; `js/vehicles.js`: najam, taxi i suvozači; `js/garage.js`: crtanje vozila
 - `js/rescue.js`, `js/rescueview.js`, `js/firstaid.js`: ski pomoć, kućice i hitne; `js/drink.js`: učinak alkohola
+- `js/crew.js`: rekordi ekipe iz tablice; `js/ghost.js`: snimka vožnje i duh; `js/replay.js`, `js/replaymath.js`: zadnjih 20 sekundi; `js/studio.js`: kamere, slike i video
 - `js/cloud.js`, `js/sheetlink.js`, `google/skripta.gs`: računi u Google tablici
 - `js/physics.js`: vožnja, skok, doskok, sudari
 - `js/config.js`: brojke koje određuju osjećaj vožnje

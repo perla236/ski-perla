@@ -7,7 +7,7 @@ const u = (value) => ({ value });
 
 export class Post {
   constructor(renderer) {
-    this.renderer = renderer; this.on = false; /* shade in corners and glow */ this.rich = true; this.shade = true; /* the mountain may be painted in fewer pixels and is sharpened on the way to the screen */ this.scale = 1; this.size = new THREE.Vector2();
+    this.renderer = renderer; this.on = false; /* shade in corners and glow */ this.rich = true; this.shade = true; /* the mountain may be painted in fewer pixels and is sharpened on the way to the screen */ this.scale = 1; this.size = new THREE.Vector2(); this.card = 0; this.pause = 60; this.asked = null;
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.corner = pass(`uniform sampler2D uDepth; uniform vec2 uNearFar, uLens, uPixel;
       float deep(vec2 p) { float d = textureLod(uDepth, p, 0.0).r; return uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x)); }
@@ -25,6 +25,11 @@ export class Post {
       }`, { uDepth: u(null), uNearFar: u(new THREE.Vector2()), uLens: u(new THREE.Vector2()), uPixel: u(new THREE.Vector2()) });
     this.bright = pass('uniform sampler2D uImage; uniform vec2 uPixel; void main() { vec3 c = vec3(0.0); for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) c += min(texture2D(uImage, vUv + vec2(x, y) * uPixel).rgb, vec3(6.0)); c *= 0.25; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.95, 1.7, l), 1.0); }', { uImage: u(null), uPixel: u(new THREE.Vector2()) });
     this.blur = pass('uniform sampler2D uImage; uniform vec2 uStep; void main() { vec3 c = texture2D(uImage, vUv).rgb * 0.227; c += (texture2D(uImage, vUv + uStep * 1.385).rgb + texture2D(uImage, vUv - uStep * 1.385).rgb) * 0.316; c += (texture2D(uImage, vUv + uStep * 3.231).rgb + texture2D(uImage, vUv - uStep * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }', { uImage: u(null), uStep: u(new THREE.Vector2()) });
+    // The mean of 4 x 4 points of shade, read as 3 x 3 between them.
+    this.soften = pass(`uniform sampler2D uImage; uniform vec2 uPixel; void main() {
+      vec2 q = vUv / uPixel - 2.0, m = floor(q), f = q - m; float s = 0.0; vec2 o0 = m + 0.5 + 1.0 / (2.0 - f), o1 = m + 3.0, o2 = m + 4.5; vec3 X = vec3(o0.x, o1.x, o2.x) * uPixel.x, Y = vec3(o0.y, o1.y, o2.y) * uPixel.y, wx = vec3(2.0 - f.x, 2.0, f.x), wy = vec3(2.0 - f.y, 2.0, f.y);
+      for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) s += texture2D(uImage, vec2(X[x], Y[y])).r * wx[x] * wy[y];
+      gl_FragColor = vec4(vec3(s / 16.0), 1.0); }`, { uImage: u(null), uPixel: u(new THREE.Vector2()) });
     this.last = pass(`uniform sampler2D uImage, uShade, uGlow, uGlow2; uniform vec2 uPixel; uniform float uCorners;
       #ifdef GROW
       // Smooth enlarging (Catmull-Rom), then the edges get back what they lost.
@@ -42,11 +47,8 @@ export class Post {
       void main() {
         vec3 c = image(vUv);
         #ifdef RICH
-        // The mean of 4 x 4 points, read as 3 x 3 between them.
         if (uCorners > 0.5) {
-          vec2 q = vUv / uPixel - 2.0, m = floor(q), f = q - m;
-          float s = 0.0; vec2 o0 = m + 0.5 + 1.0 / (2.0 - f), o1 = m + 3.0, o2 = m + 4.5; vec3 X = vec3(o0.x, o1.x, o2.x) * uPixel.x, Y = vec3(o0.y, o1.y, o2.y) * uPixel.y, wx = vec3(2.0 - f.x, 2.0, f.x), wy = vec3(2.0 - f.y, 2.0, f.y);
-          for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) s += texture2D(uShade, vec2(X[x], Y[y])).r * wx[x] * wy[y];
+          float s = texture2D(uShade, vUv).r * 16.0;
           c *= mix(vec3(0.26, 0.33, 0.48), vec3(1.0), s / 16.0);
         }
         c += texture2D(uGlow, vUv).rgb * 0.22 + texture2D(uGlow2, vUv).rgb * 0.3;
@@ -60,13 +62,23 @@ export class Post {
   }
   make(w, h) {
     this.drop(); const T = (w, h, o) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
-    this.image = T(w, h, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }); this.shadeMap = T(w / 2, h / 2, { type: THREE.UnsignedByteType });
+    this.image = T(w, h, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }); this.shadeMap = T(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.softMap = T(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.first = true;
     this.glow = [4, 4, 12, 12].map((k) => T(w / k, h / k)); this.size.set(w, h);
   }
-  drop() { for (const t of [this.image, this.shadeMap, ...(this.glow || [])]) { t?.depthTexture?.dispose(); t?.dispose(); } this.image = null; this.size.set(0, 0); }
+  drop() { for (const t of [this.image, this.shadeMap, this.softMap, ...(this.glow || [])]) { t?.depthTexture?.dispose(); t?.dispose(); } this.image = null; this.size.set(0, 0); }
   draw(mat, target) { this.quad.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.quad, this.eye); }
   /** Lets the graphics card translate everything the scene will need, seen or not, before it is needed. */
   prepare(scene, cam) { const { renderer: r } = this; r.setRenderTarget(this.on ? this.image : null); r.compile(scene, cam); r.setRenderTarget(null); }
+  /** Asks the graphics card now and then how long a picture took it: this.card, milliseconds, 0 where browsers do not tell. */
+  timed(draw) {
+    const gl = this.renderer.getContext(); this.timer ??= gl.getExtension('EXT_disjoint_timer_query_webgl2') || false; const t = this.timer; if (!t) { draw(); return; }
+    if (this.asked) {
+      if (gl.getQueryParameter(this.asked, gl.QUERY_RESULT_AVAILABLE)) { const ms = gl.getQueryParameter(this.asked, gl.QUERY_RESULT) / 1e6; if (!gl.getParameter(t.GPU_DISJOINT_EXT) && ms < 400) this.card += (ms - this.card) * (this.card ? 0.2 : 1); gl.deleteQuery(this.asked); this.asked = null; this.pause = 6; }
+      draw(); return;
+    }
+    if (this.pause-- > 0) { draw(); return; }
+    const q = gl.createQuery(); gl.beginQuery(t.TIME_ELAPSED_EXT, q); try { draw(); } finally { gl.endQuery(t.TIME_ELAPSED_EXT); this.asked = q; }
+  }
   render(scene, cam) {
     const { renderer: r } = this;
     if (!this.on) { if (this.image) this.drop(); r.render(scene, cam); return; }
@@ -76,12 +88,14 @@ export class Post {
     const e = cam.projectionMatrix.elements;
     const l = this.last.uniforms, D = { ...(this.scale < 1 && { GROW: '' }), ...(this.rich && { RICH: '' }) }, tag = Object.keys(D).join(); if (tag !== this.tag) { this.tag = tag; this.last.defines = D; this.last.needsUpdate = true; }
     if (this.rich) {
-    if (this.shade) { const c = this.corner.uniforms; c.uDepth.value = this.image.depthTexture; c.uNearFar.value.set(cam.near, cam.far); c.uLens.value.set(1 / e[0], 1 / e[5]); c.uPixel.value.set(1 / w, 1 / h); this.draw(this.corner, this.shadeMap); }
+    if (this.shade) { const c = this.corner.uniforms; c.uDepth.value = this.image.depthTexture; c.uNearFar.value.set(cam.near, cam.far); c.uLens.value.set(1 / e[0], 1 / e[5]); c.uPixel.value.set(1 / w, 1 / h); this.draw(this.corner, this.shadeMap); const k = this.soften.uniforms; k.uImage.value = this.shadeMap.texture; k.uPixel.value.set(2 / w, 2 / h); this.draw(this.soften, this.softMap); }
     const blur = (from, to, x, y) => { this.blur.uniforms.uImage.value = from.texture; this.blur.uniforms.uStep.value.set(x / from.width, y / from.height); this.draw(this.blur, to); };
-    this.bright.uniforms.uImage.value = this.image.texture; this.bright.uniforms.uPixel.value.set(1 / w, 1 / h); this.draw(this.bright, glow[0]); blur(glow[0], glow[1], 1, 0); blur(glow[1], glow[0], 0, 1);
-    blur(glow[0], glow[2], 2, 0); blur(glow[2], glow[3], 0, 1); blur(glow[3], glow[2], 2.4, 0); blur(glow[2], glow[3], 0, 2.4);
+    this.bright.uniforms.uImage.value = this.image.texture; this.bright.uniforms.uPixel.value.set(1 / w, 1 / h);
+    // The narrow glow in one picture, the wide one in the next.
+    const turn = (this.turn = !this.turn); if (turn || this.first) { this.draw(this.bright, glow[0]); blur(glow[0], glow[1], 1, 0); blur(glow[1], glow[0], 0, 1); }
+    if (!turn || this.first) { blur(glow[0], glow[2], 2, 0); blur(glow[2], glow[3], 0, 1); blur(glow[3], glow[2], 2.4, 0); blur(glow[2], glow[3], 0, 2.4); } this.first = false;
     }
-    l.uImage.value = this.image.texture; l.uShade.value = this.shadeMap.texture; l.uCorners.value = +this.shade; l.uGlow.value = glow[0].texture; l.uGlow2.value = glow[3].texture; l.uPixel.value.set(2 / w, 2 / h); this.draw(this.last, null);
+    l.uImage.value = this.image.texture; l.uShade.value = this.softMap.texture; l.uCorners.value = +this.shade; l.uGlow.value = glow[0].texture; l.uGlow2.value = glow[3].texture; l.uPixel.value.set(2 / w, 2 / h); this.draw(this.last, null);
     r.shadowMap.autoUpdate = shadows;
   }
 }

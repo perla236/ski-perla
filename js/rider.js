@@ -50,6 +50,9 @@ FOOT.drive = pose({ ph: 0.52, pz: -0.38, tp: 0.32, lx: 0.3, ly: -0.24, lz: 0.42,
 FOOT.hold = pose({ ph: 0.52, pz: -0.38, tp: 0.12, lx: 0.25, ly: -0.42, lz: 0.3, kn: 0.55 });
 SKI.sit = pose({ ph: 0.52, pz: -0.38, tp: -0.05, lx: 0.2, ly: -0.36, lz: 0.32, px: 0, py: -0.7, pz2: 0.7, kn: 0.1 });
 BOARD.sit = board({ ph: 0.52, pz: -0.38, tp: -0.05, ty: 0, hy: 0, lx: 0.24, ly: -0.36, lz: 0.32, slide: Math.PI / 2, kn: 0.1, gap: 0.2 });
+// Pulled up by a drag lift: leaning back a little, both hands on the stick.
+SKI.tow = pose({ ph: 0.86, pz: -0.06, tp: -0.08, lx: 0.13, ly: -0.2, lz: 0.32, rx: -0.02, ry: -0.08, rz: 0.3, px: 0, py: -0.5, pz2: -0.7, kn: 0.12 });
+BOARD.tow = board({ ph: 0.84, pz: -0.05, tp: -0.02, ty: 0.7, hy: 1.2, lx: 0.2, ly: -0.12, lz: 0.26, rx: 0.02, ry: -0.2, rz: 0.28 });
 BOARD.rest = board({ ph: 0.13, pz: -0.62, tp: -0.22, ty: 0, hy: 0, lx: 0.34, ly: -0.4, lz: -0.26, slide: Math.PI / 2, kn: 0.25, gap: 0.24 }); // sitting in the snow
 SKI.grab = pose({ ph: 0.44, pz: -0.2, tp: 1.05, lx: 0.55, ly: -0.05, lz: 0.05, py: -0.3, pz2: -0.95, gap: 0.12 });
 BOARD.grab = board({ ph: 0.44, pz: -0.14, tp: 0.95, ty: 0.1, lx: 0.7, ly: 0.15, lz: 0 });
@@ -134,6 +137,7 @@ export class Rider {
     if (p.driving) return FOOT.drive;
     if (p.resting) return BOARD.rest;
     if (p.holding) return FOOT.hold;
+    if (p.tow && p.mode === 'lift' && p.riding) return S.tow;
     if (p.mode === 'lift') return p.riding ? (p.onFoot ? FOOT : S).sit : (p.onFoot ? FOOT : S).idle;
     if (p.onFoot) return p.footAir ? FOOT.jump : speed > 5 ? FOOT.run : speed > 0.4 ? FOOT.walk : FOOT.idle;
     if (p.airborne) {

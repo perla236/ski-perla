@@ -36,6 +36,10 @@ export function keepShadows(renderer, sun) {
   return out;
 }
 
+// ---- What moves every frame
+/** Sends only the first n of a list to the graphics card. more: what was not sent yet, because nobody looked, stays wanted. */
+export function sendFirst(a, n, more = false) { if (!more) a.clearUpdateRanges(); else for (const r of a.updateRanges) n = Math.max(n, r.count / a.itemSize); a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+
 // ---- Places of things
 const plain = THREE.Object3D.prototype.updateMatrixWorld;
 function place(o, force) {

@@ -32,11 +32,11 @@ test('lifts: rope clears the snow, chairs move smoothly round the loop', () => {
     let low = 99, jump = 0, a = l.at(0), tallest = 0;
     for (let s = 0.5; s <= l.loop; s += 0.5) {
       const b = l.at(s); jump = Math.max(jump, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)); a = b;
-      low = Math.min(low, b.y - HANG - W.getTerrainHeight(b.x, b.z));
+      low = Math.min(low, b.y - (l.drag ? 3.3 : HANG) - W.getTerrainHeight(b.x, b.z)); // a drag lift needs a rope well above the heads
     }
     for (const p of l.pylons) if (!p.station) tallest = Math.max(tallest, p.y - p.base);
     let gap = 0; for (let i = 1; i < l.pylons.length; i++) gap = Math.max(gap, l.pylons[i].t - l.pylons[i - 1].t);
-    console.log(l.name, `${l.L | 0} m, ride ${(l.L / 14) | 0} s, seat clearance ${low.toFixed(1)} m, tallest pylon ${tallest.toFixed(0)} m, longest span ${gap | 0} m, chairs ${l.count}`);
+    console.log(l.name, `${l.L | 0} m, ride ${(l.L / l.speed) | 0} s, seat clearance ${low.toFixed(1)} m, tallest pylon ${tallest.toFixed(0)} m, longest span ${gap | 0} m, chairs ${l.count}`);
     assert.ok(low > 0.2 && jump < 0.9 && tallest < 45);
     const t0 = 1.7e9, arr = l.nextArrival(t0);
     assert.ok(arr >= t0 && arr - t0 < 2.2);

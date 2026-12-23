@@ -1,5 +1,5 @@
 // The ski patrol job: a call comes in, you fetch whoever got hurt by snowmobile or helicopter and bring them to an emergency station.
-import { areaAt, clamp, contact, featureAt, surfaceHeight } from './world.js';
+import { WORLD, areaAt, clamp, contact, featureAt, surfaceHeight } from './world.js';
 import { clinics } from './firstaid.js';
 import { above } from './craft.js';
 
@@ -21,11 +21,15 @@ export class Rescue {
   /** ctx: { player, vehicles, guide, net, gain, boost(), message(big, small, kind), say(text), sound(v, f), busy() -> something that ends the shift, rescued() } */
   constructor(ctx) { Object.assign(this, ctx); this.duty = null; this.call = null; this.told = ''; }
 
-  /** Starts a shift at a hut. Returns what is wrong, or ''. */
-  begin(kind, post, level) {
+  /** Why a shift cannot start here, or ''. */
+  refuse(kind, post, level) {
+    if (this.duty) return 'Već si na dužnosti.';
     if (kind === 'heli' && level < HELI_LEVEL) return `Za helikopter treba razina ${HELI_LEVEL}.`;
-    const at = kind === 'heli' ? post.heli : post.sled;
-    if (!at) return 'Ovdje heli nema gdje stajati.';
+    return post[kind] ? '' : 'Ovdje heli nema gdje stajati.';
+  }
+  /** Starts a shift at a hut or an emergency station. Returns what is wrong, or ''. */
+  begin(kind, post, level) {
+    const no = this.refuse(kind, post, level), at = post[kind]; if (no) return no;
     this.vehicles.lend(kind, at);
     this.duty = { kind, post, saved: 0, streak: 0, earned: 0 }; this.call = null; this.wait = 3;
     this.message('SKI POMOĆ', 'na dužnosti si, čekaj poziv', 'good');
@@ -105,4 +109,4 @@ export class Rescue {
   tell(only) { const m = this.state, text = JSON.stringify(m); if (only) { if (m.s) this.net.tell(m, only); } else if (text !== this.told) { this.told = text; this.net.tell(m); } }
 }
 /** A patient of somebody else, checked, or null. */
-export const hearRescue = (m) => ((m.s === 1 || m.s === 2) && [m.x, m.z, m.y].every(Number.isFinite) && Number.isInteger(m.n) && m.n > 0 && m.n < 2e6 && Math.abs(m.x) < 3200 && m.z > -1700 && m.z < 4500 ? { stage: m.s === 1 ? 'go' : 'carry', x: m.x, z: m.z, yaw: m.y % 7, seed: m.n } : null);
+export const hearRescue = (m) => ((m.s === 1 || m.s === 2) && [m.x, m.z, m.y].every(Number.isFinite) && Number.isInteger(m.n) && m.n > 0 && m.n < 2e6 && Math.abs(m.x) < 3200 && m.z > -1700 && m.z < WORLD.maxZ ? { stage: m.s === 1 ? 'go' : 'carry', x: m.x, z: m.z, yaw: m.y % 7, seed: m.n } : null);

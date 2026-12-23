@@ -6,7 +6,7 @@ import { painted } from './surfaces.js';
 import { Label } from './labels.js';
 import { Rider } from './rider.js';
 import { randomLook } from './profile.js';
-import { helps, wards } from './firstaid.js';
+import { helps, clinics } from './firstaid.js';
 import { Model, drawSeated } from './garage.js';
 import { PHYS } from './config.js';
 
@@ -63,8 +63,9 @@ export class RescueView {
   constructor(scene) {
     this.scene = scene; this.kit = { paint: painted(THREE.DoubleSide), sledge: sledge(), cross: cross(0xd8202f) }; this.patients = new Map();
     const pole = flag();
-    this.posts = [...helps, ...wards].map((s) => {
-      const root = new THREE.Group(), f = new THREE.Mesh(pole, this.kit.paint); f.position.set(s.flag.x, s.flag.y, s.flag.z); f.rotation.y = s.yaw; f.castShadow = true; root.add(f); scene.add(root);
+    this.posts = [...helps, ...clinics()].map((s) => {
+      const root = new THREE.Group(); scene.add(root);
+      if (s.flag) { const f = new THREE.Mesh(pole, this.kit.paint); f.position.set(s.flag.x, s.flag.y, s.flag.z); f.rotation.y = s.yaw; f.castShadow = true; root.add(f); }
       if (s.sled) { const m = new Model(root, 'sled'), up = new THREE.Vector3(); surfaceNormal(s.sled.x, s.sled.z, up); m.at = new THREE.Vector3(s.sled.x, surfaceHeight(s.sled.x, s.sled.z), s.sled.z); m.update(0, m.at, s.sled.yaw, up); s.shown = m; }
       return { s, root, model: s.shown };
     });

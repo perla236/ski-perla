@@ -9,7 +9,7 @@ import { findRoute } from '../js/route.js';
 import { Guide } from '../js/map.js';
 import { DT, none } from './helpers.mjs';
 
-const ways = [[W.areaById.jahorina.start, stops.find((s) => s.name === 'HOTEL KRON') || stops[0]], [W.areaById.krvavec.start, stops.find((s) => s.name === 'GOSTILNA')], [W.areaById.vogel.start, stops.find((s) => s.name === 'RIBIČ')]];
+const ways = [[W.areaById.jahorina.start, stops.find((s) => s.name === 'HOTEL KRON') || stops[0]], [W.areaById.krvavec.start, stops.find((s) => s.name === 'GOSTILNA')], [W.areaById.vogel.start, stops.find((s) => s.name === 'RIBIČ')], [W.areaById.nassfeld.start, stops.find((s) => s.name === 'GAILTALER STUBE')], [W.areaById.sillian.start, stops.find((s) => s.name === 'SILLIANER STUBE')]];
 export const follow = (n) => test(`following the arrows leads to the goal ${n + 1}`, () => {
     const [from, to] = ways[n], p = new Player('ski'), g = new Guide(null); p.placeAt(from.x, from.z); p.yaw = from.yaw; g.set({ x: to.x, z: to.z, name: to.name });
     const told = findRoute(p.pos, to).time;

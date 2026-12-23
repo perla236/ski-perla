@@ -95,12 +95,12 @@ test('broken or hostile data is ignored', async () => {
 });
 
 test('a friend on a lift sits on the chair despite the delay', async () => {
-  const { chairAt, sitOn } = await import('../js/friends.js'), { lifts, clock, HANG, SIT } = await import('../js/lifts.js'), keep = clock.now;
+  const { chairAt, sitOn } = await import('../js/friends.js'), { lifts, clock, onSeat } = await import('../js/lifts.js'), keep = clock.now;
   clock.now = () => 5000.13;
   for (const l of lifts) {
-    const late = l.at(l.chair(3, 5000)), pos = new Player().pos.set(late.x + Math.cos(late.yaw) * 0.4, late.y - HANG - SIT, late.z - Math.sin(late.yaw) * 0.4), c = chairAt(pos);
+    const late = l.at(l.chair(3, 5000)), pos = onSeat(l, late, 0.4, new Player().pos), c = chairAt(pos);
     assert.equal(c.lift, l); assert.equal(c.chair, 3);
-    sitOn(c, pos); const now = l.at(l.chair(3)), d = Math.hypot(pos.x - now.x, pos.z - now.z);
+    sitOn(c, pos); const now = onSeat(l, l.at(l.chair(3)), 0, {}), d = Math.hypot(pos.x - now.x, pos.z - now.z);
     assert.ok(Math.abs(d - 0.4) < 0.3, `${l.name} ${d}`);
   }
   clock.now = keep;

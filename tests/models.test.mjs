@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bake, buildParts, crowdPieces, bending } from '../js/figure.js';
 import { randomLook } from '../js/profile.js';
 import { merge } from '../js/scenery.js';
-import { booth, cabin, chair, pylon, station } from '../js/liftmodels.js';
+import { booth, cabin, chair, dragPylon, dragStation, hanger, pylon, station } from '../js/liftmodels.js';
 import { shopfront } from '../js/shopfront.js';
 import * as THREE from '../vendor/three.module.js';
 
@@ -23,6 +23,7 @@ test('crowd pieces are sound at every level', () => {
 test('lifts and shop fronts are sound', () => {
   finite(merge(pylon(9, 2)), 'pylon'); finite(merge(chair()), 'chair'); const c = cabin(); finite(merge(c.solid), 'cabin'); finite(c.panes, 'panes');
   for (const d of [1, -1]) { const s = station(d, d > 0); finite(merge(s.solid), 'station'); finite(merge(s.glass), 'lamps'); }
-  finite(merge(booth({ x: 3 }).solid), 'booth');
+  finite(merge(booth({ x: 3 }).solid), 'booth'); finite(merge(dragPylon(5.2, 1)), 'drag pylon'); for (const d of [1, -1]) finite(merge(dragStation(d).solid), 'drag station');
+  for (const k of ['tbar', 'plate']) for (const [name, p] of Object.entries(hanger(k))) finite(merge(p), k + name);
   for (const sign of ['SKI & BOARD SHOP', 'PEKARA', 'AMBULANTA', 'PIZZERIA']) for (const w of [14, 24]) { const f = shopfront({ w, d: 12, sign }); finite(merge(f.solid), sign); finite(merge(f.glow), sign); }
 });
