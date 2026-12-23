@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ski-game",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools/server.ps1",
+        "-Port",
+        "8123",
+        "-NoOpen"
+      ],
+      "port": 8123
+    },
+    {
+      "name": "ski-test",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools/server.ps1",
+        "-Port",
+        "8124",
+        "-NoOpen"
+      ],
+      "port": 8124
+    }
+  ]
+}

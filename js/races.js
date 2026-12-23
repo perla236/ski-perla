@@ -1,0 +1,114 @@
+// Races: neon gates down a run, against the clock and against friends. The rules need no scene;
+// RaceView draws the gates and the start markers.
+import * as THREE from '../vendor/three.module.js';
+import { runById, kickers, getTerrainHeight, features } from './world.js';
+import { Label } from './labels.js';
+
+export const PENALTY = 2;   // seconds for a missed gate
+export const HALF = 5.5;    // half the width of a gate
+// gold, silver and bronze in seconds
+const LIST = [
+  ['panorama', 'PANORAMA SLALOM', 'panorama', -1320, -110, 78, 0.42, [70, 82, 105]],
+  ['sylvester', 'SYLVESTER SPUST', 'sylvester', -1320, 1250, 165, 0.45, [110, 125, 155]],
+  ['herrnegg', 'HERRNEGG SUPER-G', 'herrnegg', -1320, -70, 105, 0.5, [60, 70, 90]],
+  ['graziani', 'GRAZIANI MARATON', 'graziani', -1320, 1250, 140, 0.45, [120, 138, 170]],
+  ['erta', 'ERTA SLALOM', 'erta', -610, 0, 48, 0.5, [36, 43, 56]],
+  ['lorenzi', 'LORENZI SPRINT', 'lorenzi', 165, 740, 62, 0.45, [38, 45, 58]],
+  ['olimpik', 'OLIMPIK SLALOM', 'olimpik', -900, -40, 48, 0.5, [42, 50, 64]],
+  ['skocine', 'SKOČINE SPUST', 'skocine2', -900, 940, 120, 0.45, [98, 112, 142]],
+  ['poljice', 'POLJICE SUPER-G', 'poljice', -900, 940, 100, 0.45, [80, 92, 115]],
+  ['zvoh', 'ZVOH SPUST', 'zvoh', -900, 940, 130, 0.45, [80, 92, 115]],
+  ['gospinca', 'GOSPINCA SLALOM', 'gospinca', -900, 300, 70, 0.45, [54, 62, 80]],
+  ['graben', 'ŽAGARJEV MARATON', 'graben', -900, 940, 120, 0.4, [100, 114, 142]],
+];
+const onRun = (run, v, side) => ({ ...run.at(v, side), v });
+
+export const courses = LIST.map(([id, name, runId, z0, z1, gap, swing, medals]) => {
+  const run = runById[runId], n = Math.round((z1 - z0) / gap), gates = [];
+  let side = 1;
+  for (let i = 1; i <= n; i++) {
+    const z = z0 + ((z1 - z0) * i) / n, last = i === n;
+    let g = onRun(run, z, last ? 0 : side * swing);
+    // Not in the way of a jump: move over to the other side.
+    if (!last && features.some((f) => f.up !== undefined && f.kind !== 'pipe' && (() => { const c = f.toWorld(f.L / 2, 0), dx = c.x - g.x, dz = c.z - g.z; return Math.abs(dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw)) < f.L / 2 + 9 && Math.abs(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw)) < f.W / 2 + HALF; })())) { side = -side; g = onRun(run, z, side * swing); }
+    gates.push({ ...g, half: last ? 9 : HALF, last });
+    side = -side;
+  }
+  let length = 0, from = onRun(run, z0, 0);
+  for (const g of gates) { length += Math.hypot(g.x - from.x, g.z - from.z, getTerrainHeight(g.x, g.z) - getTerrainHeight(from.x, from.z)); from = g; }
+  return { id, name, run, z0, gates, medals, length, least: length / 46, marker: onRun(run, z0, 0.62) };
+});
+export const courseById = Object.fromEntries(courses.map((c) => [c.id, c]));
+export const medal = (c, t) => ['zlato', 'srebro', 'bronca'][c.medals.findIndex((m) => t <= m)] || '';
+export const clockText = (t) => { const c = Math.round(t * 100), m = Math.floor(c / 6000); return `${m}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
+
+/** Place on the start line. Slots go left and right of the middle, then a second row. */
+export function gridSpot(c, slot) {
+  const perRow = Math.max(1, Math.floor((c.run.half(c.z0) * 1.3) / 2.2)), k = slot % perRow, row = Math.floor(slot / perRow);
+  const s = onRun(c.run, c.z0 - 3 - row * 3, 0), off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2.2;
+  const yaw = c.run.area.yaw;
+  return { x: s.x + off * Math.cos(yaw), z: s.z - off * Math.sin(yaw), yaw: s.yaw };
+}
+
+export class Race {
+  /** at: shared clock time of the start */
+  constructor(course, at) { Object.assign(this, { course, at, next: 0, missed: 0, time: 0, started: false, done: false, events: [] }); }
+  get total() { return this.time + this.missed * PENALTY; }
+  get gate() { return this.course.gates[this.next]; }
+
+  step(dt, p) {
+    if (!this.started || this.done) return;
+    this.time += dt;
+    for (let g = this.gate; g; g = this.gate) {
+      const dx = p.pos.x - g.x, dz = p.pos.z - g.z, s = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw);
+      if (s < 0) return;
+      const hit = Math.abs(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw)) <= g.half;
+      if (!hit) this.missed++;
+      this.next++;
+      this.events.push({ type: hit ? 'gate' : 'miss', gate: this.next });
+    }
+    this.done = true; this.events.push({ type: 'done' });
+  }
+}
+
+const PINK = 0xff2e88, CYAN = 0x19e0ff, GOLD = 0xffc531;
+function neonGate() {
+  const g = new THREE.Group(), glow = new THREE.MeshBasicMaterial({ color: PINK }), sheet = new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const posts = [-1, 1].map(() => new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 7, 8), glow));
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 0.3), glow), veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 5), sheet);
+  g.add(...posts, bar, veil); g.visible = false;
+  return { g, set(gate, color, faint) {
+    const y = getTerrainHeight(gate.x, gate.z), top = y + 5.4;
+    g.visible = true; glow.color.setHex(color); sheet.color.setHex(color); sheet.opacity = faint ? 0.06 : 0.2;
+    g.position.set(gate.x, y, gate.z); g.rotation.y = gate.yaw;
+    posts.forEach((p, i) => { const s = i ? 1 : -1; p.position.set(s * gate.half, top - y - 3.5, 0); });
+    bar.position.y = top - y; bar.scale.x = gate.half * 2; veil.position.y = 2.6; veil.scale.x = gate.half * 2;
+  } };
+}
+
+export class RaceView {
+  constructor(scene) {
+    this.gates = [neonGate(), neonGate(), neonGate()]; scene.add(...this.gates.map((g) => g.g));
+    const ring = new THREE.CylinderGeometry(2.4, 2.4, 1.6, 24, 1, true), mat = new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+    this.markers = courses.map((c) => {
+      const m = new THREE.Mesh(ring, mat), y = getTerrainHeight(c.marker.x, c.marker.z), label = new Label(scene);
+      m.position.set(c.marker.x, y + 0.4, c.marker.z); scene.add(m); label.set(c.name);
+      return { m, label, c, y };
+    });
+    this.time = 0;
+  }
+  update(dt, race, cam) {
+    this.time += dt;
+    for (const { m, label, c, y } of this.markers) {
+      const d = Math.hypot(m.position.x - cam.x, m.position.z - cam.z);
+      m.visible = !race && d < 500; m.scale.setScalar(1 + Math.sin(this.time * 3) * 0.06);
+      if (m.visible && d < 160) label.at(c.marker.x, y + 2.4, c.marker.z, cam, 1.4); else label.hide();
+    }
+    this.gates.forEach((g, i) => {
+      const gate = race && !race.done && race.course.gates[race.next + i];
+      if (gate) g.set(gate, gate.last ? GOLD : i ? CYAN : PINK, i > 0); else g.g.visible = false;
+    });
+  }
+}
+/** Course whose start marker is at this spot. */
+export const courseAt = (x, z) => courses.find((c) => Math.hypot(x - c.marker.x, z - c.marker.z) < 4) || null;
