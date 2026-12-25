@@ -9,6 +9,9 @@ import { CATALOG, wear } from './economy.js';
 import { DEFAULT_LOOK, randomLook } from './profile.js';
 import { Rider } from './rider.js';
 import { mulberry32 } from './world.js';
+import { GROUPS } from './homesave.js';
+import { homeFurniture } from './homeroom.js';
+import { caveParts } from './cavedraw.js';
 
 const PI = Math.PI, box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), cyl = (a, b, h, x = 0, y = 0, z = 0, n = 16) => new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), ball = (r, x, y, z, n = 10) => new THREE.SphereGeometry(r, n, 7).translate(x, y, z);
 const LOOKS = {
@@ -18,6 +21,9 @@ const LOOKS = {
   clinic: { wall: 0xdfe8ea, wood: 0xc7d2d8, floor: 0xa9b8be, cloth: 0x4aa3b8, light: 0xf2f8ff, sky: 0xffffff, dim: 0.62 },
   shop: { wall: 0xcfd3da, wood: 0x9a6a3c, floor: 0x5c3a22, cloth: 0x1c2434, light: 0xfff0dc, sky: 0xffffff, dim: 1.35 },
 };
+
+/** Colours of a cabin as its owner chose them. */
+const homeLook = ({ wall, floor, cloth }) => ({ wall: GROUPS.wall.list[wall].color, planks: ['pine', 'oak'].includes(wall), wood: 0x5c3a22, floor: GROUPS.floor.list[floor].color, cloth: GROUPS.cloth.list[cloth].color, light: 0xffe0b8, sky: 0xfff0dc, dim: wall === 'oak' ? 1.25 : wall === 'pine' ? 1.15 : 0.9 });
 
 /** Mountains outside the window; made once. */
 let outside = null;
@@ -35,18 +41,19 @@ export class Interior {
 
   open(stop, fine) {
     this.close();
-    const room = this.room = roomOf(stop), L = this.look = LOOKS[room.kind], g = this.group = new THREE.Group(); g.position.set(room.x, room.y, room.z); this.scene.add(g);
+    const room = this.room = roomOf(stop), L = this.look = room.kind === 'home' ? homeLook(stop.set) : LOOKS[room.kind], g = this.group = new THREE.Group(); g.position.set(room.x, room.y, room.z); this.scene.add(g);
     this.rnd = mulberry32(room.seed); this.parts = []; this.shine = []; this.people = []; this.flames = []; this.bulbs = [];
-    this.shell(room, L); for (const o of room.items) this[o.type]?.(o, room, L);
+    const cave = room.kind === 'cave'; if (cave) this.cave(room); else this.shell(room, L); for (const o of room.items) this[o.type]?.(o, room, L);
+    if (cave) { const rock = new THREE.Mesh(this.hull, painted()); rock.receiveShadow = true; g.add(rock); }
     const mesh = new THREE.Mesh(merge(this.parts), painted()); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
     const glow = new THREE.Mesh(merge(this.shine), this.glowMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); g.add(glow);
-    this.lights(room, L, fine); this.folk(room); return room;
+    if (cave) this.caveLights(room, fine); else { this.lights(room, L, fine); this.folk(room); } return room;
   }
   close() {
     if (!this.room) return;
     for (const p of this.people) p.rider.dispose();
     this.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map && o.material.map !== outside) { o.material.map.dispose(); o.material.dispose(); } } if (o.isLight) o.dispose?.(); });
-    this.group.removeFromParent(); this.room = null; this.people = []; this.flames = []; this.views = [];
+    this.host?.root.removeFromParent(); this.host = null; this.fireAt = null; this.group.removeFromParent(); this.room = null; this.people = []; this.flames = []; this.views = [];
   }
 
   /** Adds parts [geometry, colour, kind] turned and moved to a place. */
@@ -55,7 +62,7 @@ export class Interior {
   sign(text, w, h, x, y, z, yaw, style) { const m = textPlane(text, w, h, style); m.position.set(x, y, z); m.rotation.y = yaw; this.group.add(m); return m; }
 
   shell({ w, d, h, kind }, L) {
-    const W = w / 2, D = d / 2, at = { x: 0, z: 0 }, wood = kind === 'pub', skin = wood ? WOOD : PLASTER;
+    const W = w / 2, D = d / 2, at = { x: 0, z: 0 }, wood = kind === 'pub' || !!L.planks, skin = wood ? WOOD : PLASTER;
     this.add(at, [box(w, 0.2, d, 0, -0.1, 0), L.floor, kind === 'pizzeria' ? STONE : kind === 'clinic' ? 0 : WOOD], [box(w, 0.2, d, 0, h + 0.1, 0), kind === 'clinic' ? 0xe9eef0 : kind === 'shop' ? 0x3a3f4b : 0x8a5a34, kind === 'clinic' || kind === 'shop' ? PLASTER : WOOD]);
     this.add(at, [box(w + 0.4, h, 0.2, 0, h / 2, -D - 0.1), L.wall, skin], [box(w + 0.4, h, 0.2, 0, h / 2, D + 0.1), L.wall, skin], [box(0.2, h, d, -W - 0.1, h / 2, 0), L.wall, skin], [box(0.2, h, d, W + 0.1, h / 2, 0), L.wall, skin]);
     // Lower panels, skirting and beams
@@ -72,8 +79,8 @@ export class Interior {
       if (kind !== 'clinic' && kind !== 'shop') for (const s of [-1, 1]) for (let i = 0; i < 3; i++) this.add(o, [cyl(0.075, 0.095, 1.35, s * (ww / 2 + 0.02 - i * 0.1), -0.02, 0.15, 8), L.cloth, CLOTH]);
     };
     if (kind === 'shop') { pane(-4.6, D, PI, 2.6); pane(4.4, D, PI, 2.6); }
-    else { pane(-W * 0.55, D, PI); pane(W * 0.62, D, PI); pane(W, kind === 'clinic' ? -0.9 : 1.6, -PI / 2, 1.7); if (kind !== 'pub') pane(-W, 0.4, PI / 2, 1.7); }
-    if (kind === 'pub' || kind === 'bakery') this.add(at, [new THREE.CylinderGeometry(1.5, 1.5, 0.02, 28).scale(1.25, 1, 0.8).translate(0, 0.012, 0.9), L.cloth, CLOTH], [new THREE.CylinderGeometry(1.2, 1.2, 0.024, 28).scale(1.25, 1, 0.8).translate(0, 0.013, 0.9), 0xe8dcc6, CLOTH], [new THREE.CylinderGeometry(0.9, 0.9, 0.028, 28).scale(1.25, 1, 0.8).translate(0, 0.014, 0.9), L.cloth, CLOTH]);
+    else { pane(-W * 0.55, D, PI); pane(W * 0.62, D, PI); if (kind !== 'home') pane(W, kind === 'clinic' ? -0.9 : 1.6, -PI / 2, 1.7); if (kind !== 'pub' && kind !== 'home') pane(-W, 0.4, PI / 2, 1.7); }
+    if (kind === 'pub' || kind === 'bakery' || kind === 'home') this.add(at, [new THREE.CylinderGeometry(1.5, 1.5, 0.02, 28).scale(1.25, 1, 0.8).translate(0, 0.012, 0.9), L.cloth, CLOTH], [new THREE.CylinderGeometry(1.2, 1.2, 0.024, 28).scale(1.25, 1, 0.8).translate(0, 0.013, 0.9), 0xe8dcc6, CLOTH], [new THREE.CylinderGeometry(0.9, 0.9, 0.028, 28).scale(1.25, 1, 0.8).translate(0, 0.014, 0.9), L.cloth, CLOTH]);
     // Coloured bulbs under the ceiling
     if (kind === 'pub') for (let i = 0; i < 26; i++) { const t = i / 25, z = -D + 2.6, sag = 0.3 * Math.sin(t * PI * 5) ** 2; this.lit(at, [ball(0.045, -W + 0.3 + t * (w - 0.6), h - 0.42 - sag, z + 2.6 * Math.sin(t * PI)), [0xffc531, 0xff5a4a, 0x59d98a, 0x5ab8ff][i % 4]]); }
     if (kind === 'pub') { // old skis, antlers and pictures
@@ -82,7 +89,7 @@ export class Interior {
       this.cuckoo({ x: 4.6, z: -D + 0.12, y: 2.5 });
     }
     const names = { pub: 'NA ZDRAVLJE!', pizzeria: 'PIZZA IZ KRUŠNE PEĆI', bakery: 'TOPLO PECIVO', clinic: 'PRVA POMOĆ', shop: 'SERVIS I NAJAM' };
-    this.sign(names[kind], 2.6, 0.42, kind === 'shop' ? 4.4 : kind === 'clinic' ? -1.6 : kind === 'bakery' ? -0.8 : -1.4, h - 0.62, -D + 0.06, 0, kind === 'clinic' ? { bg: '#d8202f' } : { bg: '#2a1a10', fg: '#ffd98a', edge: '#c9962f' });
+    if (names[kind]) this.sign(names[kind], 2.6, 0.42, kind === 'shop' ? 4.4 : kind === 'clinic' ? -1.6 : kind === 'bakery' ? -0.8 : -1.4, h - 0.62, -D + 0.06, 0, kind === 'clinic' ? { bg: '#d8202f' } : { bg: '#2a1a10', fg: '#ffd98a', edge: '#c9962f' });
   }
   cuckoo(o) { this.add(o, [box(0.4, 0.44, 0.2), 0x5c3a22, WOOD], [box(0.38, 0.04, 0.3).rotateZ(0.6).translate(-0.13, 0.3, 0.03), 0x3a2417, WOOD], [box(0.38, 0.04, 0.3).rotateZ(-0.6).translate(0.13, 0.3, 0.03), 0x3a2417, WOOD], [new THREE.CylinderGeometry(0.13, 0.13, 0.03, 18).rotateX(PI / 2).translate(0, -0.02, 0.11), 0xf2ead6, 0], [box(0.015, 0.1, 0.01, 0, 0.02, 0.13), 0x15161c, 0], [cyl(0.02, 0.02, 0.5, -0.06, -0.45, 0.04, 6), 0xb8862d, METAL], [cyl(0.02, 0.02, 0.38, 0.07, -0.4, 0.04, 6), 0xb8862d, METAL]); }
 
@@ -146,6 +153,8 @@ export class Interior {
 
   /** Real models from the catalogue. */
   piece(slot, id, style = slot === 'board' ? 'board' : 'ski') { const it = CATALOG.find((i) => i.id === id), n = Math.floor(this.rnd() * it.colors.length); return buildParts(style, wear({ look: { ...DEFAULT_LOOK, pack: 'none', skin: 0x4a505e, eyes: 0x4a505e, mouth: 'none', hair: 'bald', goggles: null, glasses: 'none' }, paint: { [id]: n } }, style, { [slot]: id })); }
+  /** Skis and board of somebody, from how they look. */
+  gear({ look, board }) { return { ski: look && buildParts('ski', { ...DEFAULT_LOOK, ...look }), board: board && buildParts('board', { ...DEFAULT_LOOK, ...board }) }; }
   goods(slot) { return this.stock?.[slot] || ((this.stock ??= {})[slot] = CATALOG.filter((i) => i.slot === slot && !i.prize).map((i) => i.id)); }
   hang(part, x, y, z, rx, ry, rz = 0, size = 1) { const m = solid(part), g = new THREE.Group(); m.rotation.set(rx, 0, rz); g.add(m); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(size); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.group.add(g); }
   skis(o) {
@@ -173,7 +182,7 @@ export class Interior {
   plant(o) { this.add(o, [cyl(0.2, 0.15, 0.36, 0, 0.18, 0), 0xb9623e, 0]); for (let i = 0; i < 11; i++) this.add({ ...o, yaw: i * 0.9 }, [new THREE.ConeGeometry(0.06, 0.8, 5).rotateX(0.35 + (i % 3) * 0.2).translate(0, 0.7, 0.14 + (i % 3) * 0.06), i % 2 ? 0x2f7d46 : 0x3f9658, 0]); }
 
   lights(room, L, fine) {
-    const { w, d, h } = room, add = (l, x, y, z) => { l.position.set(x, y, z); this.group.add(l); return l; }, n = room.kind === 'shop' ? 3 : 2;
+    const { w, d, h } = room, add = (l, x, y, z) => { l.position.set(x, y, z); this.group.add(l); return l; }, n = room.kind === 'shop' || w > 15 ? 3 : 2;
     add(new THREE.HemisphereLight(L.sky, 0x6b4a34, 1.25 * L.dim), 0, h, 0);
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * w / n, z = 0.5; add(new THREE.PointLight(L.light, 15 * L.dim, 13, 1.7), x, h - 0.95, z);
@@ -205,9 +214,11 @@ export class Interior {
     const t = this.time += dt; for (const m of this.views) m.color.setScalar(0.06 + 0.94 * day).multiplyScalar(1 - 0.2 * storm);
     this.flames.forEach((m, i) => { const k = 0.75 + 0.3 * Math.sin(t * (7 + i) + i * 2) + 0.2 * Math.sin(t * 17 + i * 5); m.scale.set(0.9 + 0.2 * Math.sin(t * 9 + i), k * (1.1 - Math.abs(i - 2.5) * 0.16), 1); });
     if (this.hot) this.hot.intensity = 9 + 2 * Math.sin(t * 11) + 1.5 * Math.sin(t * 23 + 1);
-    for (const o of this.people) { if (o.still) { if (!o.set) for (let i = 0; i < 20; i++) o.rider.animate(0.1, o.p, o.p.pos, 9.8); o.set = true; continue; } o.p.sip = o.p.mode === 'lift' && Math.sin(t * 0.5 + o.turn) > 0.86; o.rider.animate(dt, o.p, o.p.pos, 9.8); }
+    this.host?.update(dt, { sit: true });
+    for (const o of this.people) { if (o.still) { if (!o.set) for (let i = 0; i < 20; i++) o.rider.animate(0.1, o.p, o.p.pos, 9.8); o.set = true; continue; } o.p.sip = o.p.mode === 'lift' && !o.p.toast && !o.p.gesture && Math.sin(t * 0.5 + o.turn) > 0.86; o.rider.animate(dt, o.p, o.p.pos, 9.8); }
   }
-  /** Friends below the ground belong in here, with their names; everybody else outside. */
-  sort(friends, outside) { for (const f of friends) { const home = isDeep(f.p.pos.y) ? this.scene : outside; for (const o of [f.rider.root, f.name.sprite, f.speech.sprite]) if (o.parent !== home) home.add(o); } }
+  /** Friends below the ground belong in here, with their names; everybody else outside. Names from another room do not shine through the walls. */
+  sort(friends, outside) { for (const f of friends) { const home = isDeep(f.p.pos.y) ? this.scene : outside; for (const o of [f.rider.root, f.name.sprite, f.speech.sprite]) if (o.parent !== home) home.add(o); if (home === this.scene && this.room && (Math.abs(f.p.pos.y - this.room.y) > 6 || Math.abs(f.p.pos.x - this.room.x) > this.room.w || Math.abs(f.p.pos.z - this.room.z) > this.room.d)) f.name.sprite.visible = f.speech.sprite.visible = f.rider.root.visible = false; } }
 }
 const V = new THREE.Vector3();
+Object.assign(Interior.prototype, homeFurniture, caveParts);

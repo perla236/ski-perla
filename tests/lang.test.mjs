@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { literals, files, read, human, htmlTexts } from './strings.mjs';
 import { translator } from '../js/lang.js';
 import { EN } from '../js/english.js';
+import { EVENTS } from '../js/events.js';
 import { CATALOG } from '../js/catalog.js';
 const tr = translator(EN), CRO = /[čćžšđČĆŽŠĐ]/;
 // Names of places, people and things that are the same in both languages.
@@ -29,4 +30,7 @@ test('sentences put together while playing are translated whole', () => {
 test('names stay, and what is translated is not translated again', () => {
   for (const s of ['SYLVESTER', 'Medo', '12 345', 'ROSSIGNOL Allround', '']) assert.equal(tr(s), s);
   for (const line of EN.split('\n')) { const at = line.indexOf(' = '); if (at < 0) continue; const to = line.slice(at + 3).replace(/\{\}/g, '7'); assert.equal(tr(to), to, line); assert.equal((line.slice(0, at).match(/\{\}/g) || []).length, (to.match(/7/g) || []).length - (line.slice(at + 3).match(/7/g) || []).length, line); }
+});
+test('event names in the small-letter hint are translated too', () => {
+  for (const { name } of Object.values(EVENTS)) for (const t of [name, name.toLowerCase()]) assert.notEqual(tr(t), t, t);
 });

@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id), KEY = 'skigame.settings';
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 
 // ---- Settings of this device, shared by everyone who plays on it
-const DEFAULTS = { sound: 1, music: 0.7, mouse: 1, buzz: true, quality: 'auto', radar: true, names: true, events: true, sway: true, ghost: 'best' };
+const DEFAULTS = { sound: 1, music: 0.7, mouse: 1, buzz: true, quality: 'auto', radar: true, names: true, events: true, snow: true, sway: true, ghost: 'best' };
 export const settings = { ...DEFAULTS };
 try {
   const s = JSON.parse(localStorage.getItem(KEY)) || {};
@@ -12,7 +12,7 @@ try {
   if (s.mouse >= 0.3 && s.mouse <= 2.5) settings.mouse = s.mouse;
   if (['auto', 'high', 'low'].includes(s.quality)) settings.quality = s.quality;
   if (['best', 'next', 'own', 'off'].includes(s.ghost)) settings.ghost = s.ghost;
-  for (const k of ['radar', 'names', 'buzz', 'events', 'sway']) if (typeof s[k] === 'boolean') settings[k] = s[k];
+  for (const k of ['radar', 'names', 'buzz', 'events', 'snow', 'sway']) if (typeof s[k] === 'boolean') settings[k] = s[k];
 } catch { /* first visit or blocked storage */ }
 
 const FIELDS = [
@@ -21,6 +21,7 @@ const FIELDS = [
   { key: 'radar', label: 'Radar', choices: { true: 'Da', false: 'Ne' } }, { key: 'names', label: 'Popis ekipe gore lijevo', choices: { true: 'Da', false: 'Ne' } },
   { key: 'ghost', label: 'Duh u utrci', choices: { best: 'Najbolji', next: 'Prvi ispred mene', own: 'Moj rekord', off: 'Bez duha' } },
   { key: 'events', label: 'Slučajni događaji', choices: { true: 'Da', false: 'Ne' } },
+  { key: 'snow', label: 'Grudanje s drugima', choices: { true: 'Da', false: 'Ne' } },
   { key: 'sway', label: 'Ljuljanje nakon alkohola', choices: { true: 'Da', false: 'Ne' } },
   { key: 'buzz', label: 'Vibracija', choices: { true: 'Da', false: 'Ne' } },
 ];
@@ -52,13 +53,14 @@ const CONTROLS = {
   'U zraku': [['A D', 'rotacija'], ['W S', 'frontflip, backflip'], ['Q E C', 'grab'], ['Q + E', 'dvostruki grab'], ['A D', 'ravnoteža na railu']],
   'Planina': [['E', 'žičara, vučnica, utrka, dućan, koliba, ski pomoć'], ['F', 'skini ili stavi opremu'], ['Shift', 'trčanje pješice'], ['I', 'inventar'], ['K', 'karta i cilj'], ['V', 'heli taxi, u najmu produžetak'], ['G', 'uđi u utrku ili događaj'], ['X', 'odustani od utrke ili smjene'], ['L', 'izazovi, sponzori, dvoboji']],
   'Vozila': [['E', 'uđi ili siđi, i kod prijatelja'], ['W S', 'gas i kočnica, heli naprijed i nazad'], ['A D', 'skretanje'], ['Space', 'heli gore'], ['Shift', 'heli dolje']],
-  'Ekipa i ostalo': [['Tab', 'igrači i ljestvica'], ['T', 'chat'], ['J', 'skoči do ekipe'], ['U', 'replay i foto'], ['R', 'radio'], ['M', 'zvuk'], ['Esc', 'pauza'], ['H', 'pokaži ili sakrij kontrole'], ['O N', 'proba: vrijeme, +3 sata']],
+  'Ekipa i ostalo': [['Q', 'drži pa pusti: gruda, u birtiji nazdravi'], ['Miš', 'lijevi gumb gruda, desni geste'], ['C', 'geste i lovice'], ['Z', 'raketa sa sajma'], ['Tab', 'igrači i ljestvica'], ['T', 'chat'], ['J', 'skoči do ekipe'], ['U', 'replay i foto'], ['R', 'radio'], ['M', 'zvuk'], ['Esc', 'pauza'], ['H', 'pokaži ili sakrij kontrole'], ['O N', 'proba: vrijeme, +3 sata']],
 };
 const THUMBS = {
   'Lijevi palac': [['◄ ►', 'zavoj, u zraku rotacija'], ['▲', 'zalet i spust, u zraku frontflip'], ['▼', 'kočenje, u zraku backflip'], ['◄ ►', 'ravnoteža na railu'], ['▲ ▼', 'ravnoteža u manualu']],
   'Desni palac': [['Skok', 'drži pa pusti'], ['Manual', 'drži u vožnji'], ['Trči', 'drži pješice'], ['Skini', 'oprema na leđa, u mjestu'], ['Pogled', 'povuci po praznom dijelu ekrana']],
   'U zraku': [['Grab', 'tri gumba, drži pa pusti prije doskoka'], ['Dvostruki', 'palac između prva dva']],
   'Vozila': [['Joystick', 'gas, kočnica i skretanje'], ['Gore Dolje', 'visina helikoptera'], ['Natpis', 'ulazak, silazak i produženje najma'], ['Karta', 'odaberi cilj pa Heli taxi']],
+  'Ekipa': [['Gruda', 'drži pa pusti, u birtiji Živjeli'], ['Geste', 'mahni, pleši ili pokreni lovice'], ['Raketa', 'kad je imaš, sa sajma']],
   'Ostalo': [['Natpis', 'dodirni žičaru, utrku ili dućan kad se pojavi'], ['Karta', 'dodirni mjesto, strelice vode do njega'], ['Pauza', 'izazovi, replay i foto, inventar, igrači, ljestvica, povratak na stazu']],
 };
 /** thumbs: for a touch screen */

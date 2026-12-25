@@ -74,11 +74,11 @@ test('damage: trees hurt most, several falls to faint, gear softens', () => {
   assert.ok(hurt('Udarac u drvo', 25, 25) < hurt('Udarac u drvo', 25)); assert.ok(hurt('Udarac u drvo', 25, 0, false) > hurt('Udarac u drvo', 25));
 });
 test('doors: free to stand on, not mixed up with lifts or races', () => {
-  assert.equal(stops.filter((s) => s.kind === 'shop').length, 7); assert.ok(stops.length > 12);
+  assert.equal(stops.filter((s) => s.kind === 'shop').length, 15); assert.ok(stops.length > 12);
   for (const s of stops) { assert.ok(!contact(s.x, getTerrainHeight(s.x, s.z), s.z, 0.35), s.name); assert.equal(stopAt(s.x, s.z), s); assert.ok(!courseAt(s.x, s.z) && !canBoard(s.x, s.z), s.name); }
   for (const c of courses) assert.ok(!stopAt(c.marker.x, c.marker.z)); assert.ok(lifts.length);
 });
-test('accounts: guest progress moves in, passwords are checked, saves travel', async () => {
+test('accounts: guest progress moves in, passwords are checked', async () => {
   const st = new Store(), ses = new Store(), A = new Accounts(st, ses);
   assert.equal(A.current, null); st.setItem('skigame.profile', JSON.stringify({ nick: 'Snježni', style: 'board', look: { build: 'big' } })); st.setItem('skigame.records', JSON.stringify({ mine: { times: { erta: 40 }, combo: 900 }, points: 900, others: [] }));
   await assert.rejects(A.register('I', 'abcd'), /Ime/); await assert.rejects(A.register('Iva', 'abc'), /Lozinka/);
@@ -88,9 +88,6 @@ test('accounts: guest progress moves in, passwords are checked, saves travel', a
   assert.ok(![...st.m.values()].join().includes('proba-lozinka'));
   await assert.rejects(A.register('iva', 'nesto'), /zauzeto/); A.logout(); assert.equal(A.current, null);
   await assert.rejects(A.login('Iva', 'krivo'), /Krivo/); await assert.rejects(A.login('Nitko', 'krivo'), /Krivo/); await A.login('IVA', 'proba-lozinka'); assert.equal(A.current, 'Iva');
-  const file = A.export('Iva'); assert.ok(!file.includes('tajni-pin'));
-  const B = new Accounts(new Store(), new Store()), { account, here } = B.inspect(file); assert.equal(here, null); B.write(account); await B.login('Iva', 'proba-lozinka');
-  assert.equal(B.store().load().money, 777); assert.equal(B.store().load().records.mine.combo, 5000); assert.ok(B.inspect(file).here); assert.deepEqual(B.names(), ['Iva']);
-  const C = new Accounts(new Store(), new Store()); await C.register('Iva', 'druga'); assert.throws(() => C.inspect(file), /drugi račun/);
-  for (const bad of ['', '{}', '[]', JSON.stringify({ ...JSON.parse(file), auth: { salt: 'x' } }), JSON.stringify({ ...JSON.parse(file), auth: { ...JSON.parse(file).auth, rounds: 1e12 } })]) assert.throws(() => C.inspect(bad), /spremljena/);
+  // Files with saves are gone: nobody may write their own money.
+  assert.equal(A.export, undefined); assert.equal(A.inspect, undefined);
 });

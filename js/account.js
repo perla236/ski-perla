@@ -115,19 +115,4 @@ export class Accounts {
       records: { getItem: () => JSON.stringify(a.save.records), setItem: (_, text) => { a.save.records = JSON.parse(text); keep(); } },
     };
   }
-
-  export(name) {
-    const a = this.read(name);
-    if (!a) return null;
-    const { pin, ...save } = a.save; // the room PIN belongs to the crew, not to the file
-    return JSON.stringify({ game: 'skigame', format: 1, name: a.name, auth: a.auth, save }, null, 1);
-  }
-  /** Checks a save file. Returns the account in it and the one it would replace here, if any. */
-  inspect(text) {
-    const f = text.length < 300000 ? parse(text) : null, auth = cleanAuth(f?.auth), name = cleanNick(f?.name);
-    if (f?.game !== 'skigame' || f.format !== 1 || !auth || name.length < 2 || !f.save) throw new Error('To nije spremljena igra.');
-    const here = this.read(name);
-    if (here && here.auth.hash !== auth.hash) throw new Error(`Na ovom računalu već postoji drugi račun ${name}.`);
-    return { account: { name, auth, save: { ...cleanSave(f.save), pin: here?.save.pin || '' } }, here };
-  }
 }

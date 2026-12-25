@@ -31,7 +31,7 @@ export class Radar {
       if (far > rim) { if (!stick) return; p.x *= rim / far; p.y *= rim / far; }
       g.save(); g.translate(R + p.x, R + p.y); draw(); g.restore();
     };
-    for (const p of this.places) if (!goal || p.kind !== 'race' && p.kind !== 'mass') put(p, false, () => drawIcon(g, p.kind));
+    for (const p of this.places) if (!goal || !p.kind.startsWith('race') && p.kind !== 'mass') put(p, false, () => drawIcon(g, p.kind));
     if (guide?.goal && !goal) {
       if (guide.route) {
         g.strokeStyle = '#ffb300'; g.lineWidth = 4; g.lineJoin = 'round'; g.save(); g.beginPath(); g.arc(R, R, R - 4, 0, 7); g.clip(); g.beginPath();

@@ -2,6 +2,13 @@
 import * as THREE from '../vendor/three.module.js';
 import { buildParts, solid } from './figure.js';
 import { byId, wear } from './economy.js';
+import { Interior } from './interior.js';
+import { homePicture } from './homeview.js';
+import { extraPicture, piecePicture } from './parkview.js';
+import { PIECES } from './parksave.js';
+import { GROUPS } from './homesave.js';
+import { merge } from './scenery.js';
+import { painted } from './surfaces.js';
 
 const W = 240, H = 180, made = new Map(), queue = [];
 let stage = null, busy = false;
@@ -39,6 +46,14 @@ function dishModel(id) {
   const shot = (drink) => [glass(0.19, 0.15, 0.5, -0.12), cyl(0.172, 0.142, 0.36, drink, 0, -0.15)], clove = () => [at(cyl(0.03, 0.03, 0.5, 0x7a4a24), 0.36, -0.3, 0.1, 0, 0.6, PI / 2)];
   return all(...({
     caj: () => [...mug(0xd8202f, 0xb5651d), box(0.1, 0.13, 0.02, 0xf4f4f4, -0.2, 0.02, 0.29), ...steam()],
+    fritule: () => [plate, ...Array.from({ length: 11 }, (_, i) => ball(0.145, i % 3 ? 0xc9803a : 0xb56f2e, i < 7 ? Math.sin(i * 0.9) * 0.3 : Math.sin(i * 1.57) * 0.15, i < 7 ? -0.18 : 0.02, i < 7 ? Math.cos(i * 0.9) * 0.26 : Math.cos(i * 1.57) * 0.13)), ...seeds(46, 0.4, 0.13, 0xffffff, 0.016)],
+    medenjak: () => [cyl(0.24, 0.24, 0.1, 0x9a5524, 0, 0.02, 0).rotateX(PI / 2), ...[-1, 1].flatMap((s) => [at(cyl(0.1, 0.1, 0.38, 0x9a5524), s * 0.3, -0.16, 0, 0, 0, s * 1.15), at(cyl(0.11, 0.11, 0.36, 0x9a5524), s * 0.15, -0.5, 0, 0, 0, s * 0.3), ball(0.028, 0xffffff, s * 0.08, 0.36, 0.2)]), cyl(0.27, 0.22, 0.46, 0x9a5524, 0, -0.2), ball(0.25, 0x9a5524, 0, 0.32), ...[-0.08, -0.22].map((y) => ball(0.035, 0xd8202f, 0, y, 0.26)), at(ring(0.09, 0.014, 0xffffff, 0, 0.29, 0.23), 0, 0.29, 0.23), at(box(0.44, 0.07, 0.3, 0xd8202f), 0, 0.09, 0.05)],
+    kobasica: () => [plate, at(new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 6, 18), m(0xd89a4e)), 0, -0.14, 0, 0, 0, PI / 2), at(new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.92, 6, 16), m(0x8f3a1c)), 0, 0.02, 0.06, 0, 0, PI / 2), ...Array.from({ length: 15 }, (_, i) => ball(0.032, 0xffc531, -0.42 + i * 0.06, 0.135, 0.07 + 0.045 * Math.sin(i * 1.4)))],
+    kesteni: () => [cyl(0.42, 0.1, 0.72, 0xe6d3ad, 0, -0.16), ...seeds(17, 0.3, 0.26, 0x5a2c14, 0.1), ...seeds(6, 0.2, 0.34, 0xd9a860, 0.075)],
+    punc: () => [...mug(0x1c4fa8, 0xd8452a), at(cyl(0.13, 0.13, 0.03, 0xff9d2e), -0.18, 0.33, 0.06, PI / 2, 0.4), ball(0.05, 0xd8202f, 0.1, 0.33, 0.1), ...steam()],
+    raketa: () => [0xd8202f, 0xf2b21c, 0x1c6fd1, 0x2f9a4c, 0xb06bff].flatMap((c, i) => { const x = (i - 2) * 0.2, y = 0.05 + 0.06 * (i % 2); return [cyl(0.075, 0.075, 0.42, c, x, y), at(new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.2, 20), m(0xf4ead6)), x, y + 0.31), cyl(0.078, 0.078, 0.07, 0xf4ead6, x, y - 0.05), cyl(0.014, 0.014, 0.6, 0xc9a26a, x + 0.05, y - 0.35, -0.05)]; }),
+    rakete: () => [box(1.05, 0.46, 0.5, 0x5a2a7a, 0, -0.2), box(1.06, 0.09, 0.51, 0xffd21f, 0, -0.2), ...Array.from({ length: 14 }, (_, i) => { const x = -0.42 + (i % 7) * 0.14, z = i < 7 ? -0.12 : 0.1, c = [0xd8202f, 0xf2b21c, 0x1c6fd1, 0x2f9a4c][i % 4]; return [cyl(0.055, 0.055, 0.34, c, x, 0.16, z), at(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 16), m(0xf4ead6)), x, 0.4, z)]; }).flat()],
+    kuglica: () => [ball(0.4, 0xd8202f, 0, -0.08), ring(0.4, 0.022, 0xffd86a, 0, -0.08).rotateX(PI / 2), cyl(0.09, 0.09, 0.1, 0xf2d06a, 0, 0.35), ring(0.06, 0.014, 0xf2d06a, 0, 0.45), ...seeds(12, 0.05, 0.2, 0xffffff, 0.012), ball(0.09, 0xff9aa0, -0.14, 0.06, 0.32)],
     vino: () => [cyl(0.25, 0.2, 0.62, 0xd9e6ee), cyl(0.26, 0.215, 0.48, 0x7a1830, 0, -0.03), at(cyl(0.13, 0.13, 0.03, 0xff9d2e), 0.2, 0.33, 0.06, PI / 2, 0.4), cyl(0.025, 0.025, 0.5, 0x7a4a24, -0.06, 0.38, 0.05), ...steam()],
     grah: () => [cyl(0.55, 0.32, 0.36, 0xc7703a, 0, -0.14), cyl(0.5, 0.5, 0.02, 0x9c3f1c, 0, 0.04), ...seeds(22, 0.44, 0.07, 0xb5532a, 0.055), ...[-0.2, 0.02, 0.22].map((x, i) => at(cyl(0.085, 0.085, 0.1, 0xd0563c), x, 0.1, 0.12 - i * 0.14, 1.1, 0.4)), ...steam()],
     burger: () => [plate, cyl(0.42, 0.4, 0.13, 0xd89a4e, 0, -0.2), cyl(0.45, 0.45, 0.05, 0x7ac943, 0, -0.1), cyl(0.43, 0.43, 0.12, 0x5a3520, 0, -0.02), box(0.66, 0.03, 0.66, 0xffc531, 0, 0.055), cyl(0.4, 0.4, 0.05, 0xd8202f, 0, 0.09), (() => { const b = at(new THREE.Mesh(new THREE.SphereGeometry(0.43, 24, 10, 0, PI * 2, 0, PI / 2), m(0xe0a050)), 0, 0.12); b.scale.y = 0.72; return b; })(), ...Array.from({ length: 14 }, (_, i) => { const a = i * 2.4, r = 0.33 * Math.sqrt(i / 14); return ball(0.016, 0xfff0c8, Math.sin(a) * r, 0.12 + 0.31 * Math.sqrt(1 - (r / 0.43) ** 2), Math.cos(a) * r); })],
@@ -106,4 +121,13 @@ export function gearPicture(profile, slot, id) {
   const look = wear({ look: slot === 'helmet' ? { ...base, goggles: null, hair: 'bald', beard: 'none' } : slot === 'goggles' ? { ...base, head: 'hair', glasses: base.glasses === 'up' ? 'goggles' : base.glasses } : slot === 'pack' ? base : { ...base, pack: 'none' }, paint: { [id]: n } }, slot === 'board' ? 'board' : 'ski', { [slot]: id });
   return image(it ? `${id}:${n}` : `${slot}:${id}:${JSON.stringify(look)}`, () => gearModel(slot, look));
 }
+/** Furniture for the cabin, made by the same hands as in the room; level1..3 are the cabins themselves. */
+export const furniturePicture = (type) => image('home:' + type, () => {
+  if (/^(level|bulbs)/.test(type)) { const m = homePicture(type).rotateY(0.5); m.scale.setScalar(0.12); return all(m); }
+  const it = new Interior(); Object.assign(it, { parts: [], shine: [], rnd: () => 0.5, group: new THREE.Group(), flames: [], bulbs: [], views: [] });
+  const o = { x: 0, z: 0, yaw: 0, type }; it[type](o, { w: 9, d: 8, h: 3, stop: { who: {} }, items: [o], kind: 'home' }, { wood: 0x5c3a22, wall: 0x9a6a3c, cloth: GROUPS.cloth.list.red.color, floor: 0x7a4e2e, light: 0xffe0b8 }); if (type === 'table') for (const z of [-0.88, 0.88]) it.bench({ x: z, z: 0, yaw: 0 }, {}, { wood: 0x5c3a22, cloth: 0xb3202c });
+  it.group.add(new THREE.Mesh(merge(it.parts), painted())); if (it.shine.length) it.group.add(new THREE.Mesh(merge(it.shine), new THREE.MeshBasicMaterial({ vertexColors: true }))); return it.group.rotateY(type === 'pool' ? 0.5 : 0.35);
+}, true);
+/** Pieces for the snowpark, and what else can be bought for it. */
+export const parkPicture = (id) => image('park:' + id, () => { const m = PIECES[id] ? piecePicture(id) : extraPicture(id); m.scale.setScalar(0.1); return all(m); }, true);
 export const dishPicture = (id) => image('dish:' + id, () => dishModel(id), true);

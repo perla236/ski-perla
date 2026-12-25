@@ -83,13 +83,14 @@ export class Touch {
   update(p, live, seated) {
     if (!this.on) return;
     const air = p.airborne && p.mode !== 'crash', c = p.craft, state = !live ? 'off' : p.mode === 'crash' ? 'crash' : c && !seated ? c.kind : seated || p.mode === 'lift' || c ? 'lift' : air ? 'air' : p.onFoot ? 'walk' : 'ride', slow = (state === 'walk' || state === 'ride') && p.speed < 2;
-    const key = `${state} ${slow} ${p.style}`;
+    const key = `${state} ${slow} ${p.style} ${!!p.inside} ${!!p.rockets}`;
     if (key === this.shown) return;
     if (state === 'off') this.release();
     this.shown = key; $('touch').hidden = state === 'off';
     const show = (code, on, text) => { const b = this.pad.find((b) => b.code === code).e; b.hidden = !on; if (text) b.textContent = text; };
     show('Space', state !== 'lift' && state !== 'sled', state === 'crash' ? 'Ustani' : state === 'heli' ? 'Gore' : 'Skok');
     show('ShiftLeft', state === 'ride' || state === 'walk' || state === 'heli', state === 'walk' ? 'Trči' : state === 'heli' ? 'Dolje' : 'Manual');
+    show('Snow', state === 'ride' || state === 'walk', p.inside ? 'Živjeli' : 'Gruda'); $('gestTap').hidden = !(state === 'ride' || state === 'walk'); $('rocketTap').hidden = $('gestTap').hidden || !!p.inside || !p.rockets;
     GRAB_KEYS.forEach((c, i) => show(c, state === 'air', GRABS[p.style][i + 1]));
     $('gearTap').hidden = !slow || !!p.inside; $('gearTap').textContent = state === 'walk' ? 'Obuj' : 'Skini';
     // A finger that waited for a button which just went away holds nothing any more.

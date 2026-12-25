@@ -11,7 +11,7 @@ const drive = (p, race, tuck) => {
   const err = wrapAngle(run.area.yaw + Math.atan2(x - u0, Math.min(z, g.v + 6) - v0) - p.yaw);
   return { ...none, steer: p.mode === 'air' ? 0 : Math.max(-1, Math.min(1, err * 3)), fwd: p.speed < 6 || (tuck && Math.abs(err) < 0.25) };
 };
-for (const c of courses) test(`${c.id}: gates are on the run, clear, and can be raced`, () => {
+for (const c of courses.filter((c) => !c.kind)) test(`${c.id}: gates are on the run, clear, and can be raced`, () => {
   for (const g of c.gates) {
     for (const w of [-HALF, 0, HALF]) { const x = g.x + Math.cos(g.yaw) * w, z = g.z - Math.sin(g.yaw) * w; assert.ok(nearestRun(x, z).dist < 0.5, `gate v=${g.v | 0} off the run`); assert.ok(!contact(x, getTerrainHeight(x, z), z, 0.3)); }
   }
@@ -31,7 +31,7 @@ test('a missed gate costs time, the finish ends the race', () => {
   assert.ok(r.done); assert.equal(r.missed, 1); assert.equal(r.total, c.gates.length * 0.5 + 2);
 });
 test('the start line has room for everyone', () => {
-  for (const c of courses) { const s = Array.from({ length: 24 }, (_, i) => gridSpot(c, i)); for (const a of s) { assert.ok(nearestRun(a.x, a.z).dist < 0); assert.ok(!contact(a.x, getTerrainHeight(a.x, a.z), a.z, 0.35)); for (const b of s) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 1.5); } }
+  for (const c of courses.filter((c) => !c.kind)) { const s = Array.from({ length: 24 }, (_, i) => gridSpot(c, i)); for (const a of s) { assert.ok(nearestRun(a.x, a.z).dist < 0); assert.ok(!contact(a.x, getTerrainHeight(a.x, a.z), a.z, 0.35)); for (const b of s) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > 1.5); } }
 });
 test('records keep the best and refuse nonsense', () => {
   const box = {}, st = { getItem: (k) => box[k], setItem: (k, v) => { box[k] = v; } }, r = new Records(st);

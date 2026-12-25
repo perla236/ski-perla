@@ -196,7 +196,7 @@ class Bodies {
     for (const b of BEARDS) this.add('beard_' + b, () => make.beard(b), { hair: 1 });
     for (const h of HAIRS) this.add('hair_' + h, () => make.hair(h, false), { hair: 1, accent: 2 });
     for (const h of UNDER) this.add('under_' + h, () => make.hair(h, true), { hair: 1, accent: 2 });
-    for (const h of [...HELMETS, 'beanie', 'cap', 'headband']) this.add('hat_' + h, () => make.hat(h), h === 'visor' ? { lid: 1, lid2: 2, goggles: 2 } : { lid: 1, lid2: 2 });
+    for (const h of [...HELMETS, 'beanie', 'cap', 'headband', 'santa']) this.add('hat_' + h, () => make.hat(h), h === 'visor' ? { lid: 1, lid2: 2, goggles: 2 } : { lid: 1, lid2: 2 });
     for (const [g, k, head] of [['goggles', HARD, 'helmet'], ['goggles', SOFT, 'beanie'], ['up', HARD, 'helmet'], ['up', SOFT, 'beanie'], ['shades', SOFT, 'beanie']]) this.add(`eyes_${g}_${k}`, () => make.eyewear(g, head), { goggles: 1, strap: 2 });
     for (const h of ['long', 'pony']) this.add('mane_' + h, () => make.mane(h), { hair: 1 });
     this.add('scarf', () => make.scarf(), { scarf: 1 }); this.add('buff', () => make.buff(), { scarf: 1 }); this.add('pack', () => make.pack(), { packColor: 1, accent: 2 });
@@ -353,6 +353,7 @@ export class Crowd {
         if (n.wait > 6 || n.stuck > 7) this.recycle(n, player);
         if (n.bubble && (n.bubble.t -= 1 / 60) <= 0) n.bubble = null;
       }
+      for (const g of this.guests) { g.update(1 / 60, this, player, Math.hypot(g.p.pos.x - player.pos.x, g.p.pos.z - player.pos.z) < 160); if (g.bubble && (g.bubble.t -= 1 / 60) <= 0) g.bubble = null; }
       for (const b of this.still) if (b.bubble && (b.bubble.t -= 1 / 60) <= 0) b.bubble = null;
       for (const b of this.still) if (Math.abs(b.p.pos.x - player.pos.x) < 260 && Math.abs(b.p.pos.z - player.pos.z) < 260) b.update(1 / 60);
     }
@@ -362,7 +363,7 @@ export class Crowd {
   collide(player) {
     if (player.mode === 'crash' || player.mode === 'lift') return null;
     if (this.pack?.collide(player)) return this.pack;
-    for (const o of [...this.npcs, ...this.still]) {
+    for (const o of [...this.npcs, ...this.guests, ...this.still]) {
       const dx = player.pos.x - o.p.pos.x, dz = player.pos.z - o.p.pos.z, d = Math.hypot(dx, dz);
       if (d > 0.75 || Math.abs(player.pos.y - o.p.pos.y) > 1.5 || o.mode === 'sit' || o.down) continue;
       const nx = d ? dx / d : 1, nz = d ? dz / d : 0;
@@ -371,12 +372,17 @@ export class Crowd {
       if (player.mode !== 'air') player.pos.y = surfaceHeight(player.pos.x, player.pos.z);
       if (into <= 0) continue;
       player.vel.x += nx * into; player.vel.z += nz * into;
-      if (into < 5 || player.onFoot) continue;
+      if (into < 5 || player.onFoot || o.soft) continue;
       if (o.kind) { o.p.vel.x -= nx * into * 0.6; o.p.vel.z -= nz * into * 0.6; o.p.crash(''); } else this.say(o, pick(['Ej, pazi!', 'Polako!', 'Gdje gledaš?!']));
       return o;
     }
     return null;
   }
+
+  /** People with work for you, see missions.js. */
+  guests = [];
+  /** Everybody on the snow who is drawn. */
+  get riding() { return [...(this.pack?.bots || []), ...this.guests, ...this.npcs]; }
 
   /** Up to what distance, and for how many people, the finer bodies are drawn. */
   fine = [34, 38];
@@ -397,7 +403,7 @@ export class Crowd {
     this.shouts.length = 0;
     this.shot = (this.shot || 0) + 1;
     if (cast) for (const { key, base: b } of cast) { if (seen(b, VIEW)) { base.copy(b); this.body(key); } }
-    else for (const n of this.pack ? [...this.pack.bots, ...this.npcs] : this.npcs) {
+    else for (const n of this.riding) {
       const { p, rider } = n;
       base.lerpVectors(p.prev, p.pos, this.acc * 60);
       if (n.ragdoll) rider.animateCrash(dt, n.ragdoll, G);
@@ -426,7 +432,7 @@ export class Crowd {
 
   /** Those around a place whose bodies are up to date, nearest first, for the replay. */
   around(at, most) {
-    const out = []; for (const n of this.pack ? [...this.pack.bots, ...this.npcs] : this.npcs) if (n.shot === this.shot) { const d = n.p.pos.distanceTo(at); if (d < 80) out.push([d, n]); }
+    const out = []; for (const n of this.riding) if (n.shot === this.shot) { const d = n.p.pos.distanceTo(at); if (d < 80) out.push([d, n]); }
     return out.sort((a, b) => a[0] - b[0]).slice(0, most).map(([, n]) => ({ key: n, rider: n.rider, base: n.p.pos }));
   }
 

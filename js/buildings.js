@@ -15,10 +15,10 @@ const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).tra
 const place = (parts, o) => parts.map(([g, c, k]) => [(g.index ? g.toNonIndexed() : g).rotateY(o.yaw).translate(o.x, o.y, o.z), c, k]);
 
 /** Board with text; the canvas keeps the proportions of the board. */
-export function textPlane(text, w, h, { bg = '#12142a', fg = '#ffffff', edge = null, glow = null, double = false } = {}) {
+export function textPlane(text, w, h, { bg = '#12142a', fg = '#ffffff', edge = null, glow = null, double = false, raw = false } = {}) {
   const c = document.createElement('canvas');
   c.height = 128; c.width = Math.round((128 * w) / h);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d'); g.raw = raw; // raw: what people wrote themselves
   g.fillStyle = bg; g.fillRect(0, 0, c.width, 128);
   if (edge) { g.strokeStyle = edge; g.lineWidth = 8; g.strokeRect(6, 6, c.width - 12, 116); }
   g.font = '84px Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -31,9 +31,9 @@ export function textPlane(text, w, h, { bg = '#12142a', fg = '#ffffff', edge = n
 }
 
 /** Alpine house, front facing local +z. Returns painted parts and lit windows separately. */
-function house(b) {
+export function house(b) {
   const { w, d, floors, wall, roof, h } = b, solid = [], glow = [];
-  const skin = kindOf(wall) === WOOD ? WOOD : PLASTER, base = 2.9, W = w / 2, D = d / 2, rise = w * 0.2;
+  const skin = b.skin ?? (kindOf(wall) === WOOD ? WOOD : PLASTER), base = 2.9, W = w / 2, D = d / 2, rise = w * 0.2;
   solid.push([box(w + 0.3, 1.0 + 2.5, d + 0.3, 0, -0.75, 0), 0x8b8f99]); // stone footing, reaches below a slope
   solid.push([box(w, h - 0.9, d, 0, (h + 0.9) / 2, 0), wall, skin]);
   const tri = new THREE.Shape([new THREE.Vector2(-W, 0), new THREE.Vector2(W, 0), new THREE.Vector2(0, rise)]);

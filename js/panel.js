@@ -1,9 +1,12 @@
 // The window for shops, huts and the bag. Prices and rules are in economy.js.
+import { BAUBLE, PACKS } from './wintersave.js';
 import { BARE, CAP, CATALOG, FOOD, SLOTS, STATS, byId, bonuses, buy, levelOf, menuOf, xpFor } from './economy.js';
 import { RARITY } from './catalog.js';
 import { dishPicture, gearPicture } from './pictures.js';
 import { nice } from './hud.js';
 import { ENOUGH, stageOf } from './drink.js';
+import { drawHome, drawTrophies } from './homepanel.js';
+import { drawPark, forgetPick } from './parkpanel.js';
 const $ = (id) => document.getElementById(id), hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const button = (text, act, cls = '') => { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', act); return b; };
@@ -16,7 +19,7 @@ function chips(stats) {
 }
 
 export class Panel {
-  /** ctx: { profile, body, dress(trial), ride(slot), save, toggled(open), ate(dish), sound } */
+  /** ctx: { profile, body, dress(trial), ride(slot), save, toggled(open), ate(dish), sound, arranged(grew) } */
   constructor(ctx) {
     this.ctx = ctx; this.open = false; this.turn = 0; this.tab = 'ski'; this.pick = null;
     $('panelClose').addEventListener('click', () => this.hide());
@@ -27,12 +30,12 @@ export class Panel {
     }, true);
   }
   /** The camera shows the rider from the front, as in the editor. */
-  get showroom() { return this.open && this.kind !== 'food'; }
+  get showroom() { return this.open && ['shop', 'bag'].includes(this.kind); }
 
   show(kind, stop) {
     this.kind = kind; this.stop = stop; this.open = true; this.pick = null;
     if (['ski', 'board'].includes(this.tab)) this.tab = this.ctx.profile.style;
-    $('panel').hidden = false; $('panel').className = kind; $('panelTitle').textContent = kind === 'bag' ? 'Inventar' : stop.name;
+    $('panel').hidden = false; $('panel').className = kind === 'goods' ? 'food' : kind; $('panelTitle').textContent = kind === 'bag' ? 'Inventar' : kind === 'home' ? 'Uređenje kolibe' : kind === 'trophies' ? 'Trofeji' : kind === 'park' ? 'Snowpark' : stop.name; if (kind === 'park') forgetPick();
     this.turnTo(); this.note(''); this.ctx.toggled(true); this.draw(); $('panelRows').scrollTop = 0; $('panelClose').focus({ preventScroll: true });
   }
   hide() {
@@ -49,7 +52,7 @@ export class Panel {
     const { profile } = this.ctx, rows = $('panelRows'), top = rows.scrollTop, food = this.kind === 'food', level = levelOf(profile.xp);
     $('panelMoney').textContent = nice(profile.money) + ' €'; $('panelLevel').textContent = `razina ${level}`;
     rows.replaceChildren(); $('panelTabs').replaceChildren(); $('panelFoot').replaceChildren(); $('panelSets').replaceChildren();
-    if (food) this.food(rows);
+    if (food) this.food(rows); else if (this.kind === 'goods') this.goods(rows); else if (this.kind === 'home') drawHome(this); else if (this.kind === 'trophies') drawTrophies(this); else if (this.kind === 'park') drawPark(this);
     else {
       for (const slot in SLOTS) {
         const b = button(SLOTS[slot], () => { this.tab = slot; this.pick = null; this.turnTo(); this.ctx.dress({ [slot]: profile.gear[slot] }); this.note(''); this.draw(); rows.scrollTop = 0; });
@@ -59,6 +62,7 @@ export class Panel {
       this.cards(rows, level); this.foot(level);
     }
     rows.scrollTop = top;
+    const tabs = $('panelTabs'), now = tabs.querySelector('[aria-pressed=true]'); if (now) tabs.scrollLeft = now.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - now.offsetWidth) / 2; // on a phone they are one long row
   }
 
   /** Every piece as a card with its picture; a click tries it on. */
@@ -125,6 +129,14 @@ export class Panel {
       const keep = button('Spremi', () => { profile.sets[i] = { ...profile.gear }; this.ctx.save(); this.draw(); this.note(`Ovo što nosiš spremljeno je kao komplet ${i + 1}.`); }, 'keep'); keep.setAttribute('aria-label', `Spremi u komplet ${i + 1}`);
       const pair = el('div'); pair.append(b, keep); box.append(pair);
     });
+  }
+
+  /** Rockets and baubles from the Christmas market. */
+  goods(rows) {
+    const { profile, winter } = this.ctx, w = winter(), offer = (pic, name, text, price, go) => { const card = button('', () => { const no = go(); if (no) { this.note(no); return; } this.ctx.sound(); this.draw(); }, 'card dish'); card.disabled = profile.money < price; card.style.setProperty('--rare', '#ff5a4a'); card.append(dishPicture(pic), el('b', name), el('small', text), el('em', price + ' €', card.disabled ? 'no' : '')); rows.append(card); };
+    PACKS.forEach(([n, price], i) => offer(i ? 'rakete' : 'raketa', `${n} raketa`, 'vide ih svi · tipka Z ili gumb Raketa', price, () => w.buy(i)));
+    offer('kuglica', 'Kuglica na bor', 'visi na boru da je vide svi · +15 XP', BAUBLE, () => w.hang());
+    this.note(`U ruksaku imaš raketa: ${profile.winter.rockets}`);
   }
 
   food(rows) {

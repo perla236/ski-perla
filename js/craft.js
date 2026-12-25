@@ -23,7 +23,7 @@ export const hostSeat = (kind) => (kind === 'taxi' ? 2 : 0);
 /** Seat of the n-th guest (from 0), or -1 when full. */
 export const guestSeat = (kind, n) => (kind === 'taxi' ? [3, 1] : kind === 'sled' ? [1] : [1, 2, 3])[n] ?? -1;
 /** What is left of the rent comes back. */
-export const refund = (r) => (r && !r.duty ? Math.max(0, Math.floor((r.left / KINDS[r.kind].time) * KINDS[r.kind].price)) : 0);
+export const refund = (r) => (r && !r.duty && !r.own ? Math.max(0, Math.floor((r.left / KINDS[r.kind].time) * KINDS[r.kind].price)) : 0);
 
 const G = 13, n = new Vector3(), n2 = new Vector3(), f = new Vector3(), s = new Vector3(), Y = new Vector3(0, 1, 0);
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -79,7 +79,7 @@ export function stepSled(p, dt, keys) {
 }
 
 // ---- Helicopter
-const HELI = { ahead: 46, back: 14, rise: 11, sink: 9, turn: 1.3, ceiling: 380 };
+const HELI = { ahead: 46, back: 14, rise: 13, sink: 21, turn: 1.3, ceiling: 380 };
 /** Nose down when speeding up, over to the side in a turn. */
 function tilt(p, push, dt) {
   const v = p.vel.x * Math.sin(p.yaw) + p.vel.z * Math.cos(p.yaw), low = p.craft.air ? 1 : 0;
@@ -114,7 +114,7 @@ export function stepHeli(p, dt, keys) {
   p.yawRate += (keys.steer * HELI.turn - p.yawRate) * ease(3.5, dt); p.yaw += p.yawRate * dt;
   const go = vel.x * sy + vel.z * cy, push = want - go, room = high < 1.2 && !keys.jump ? 0.25 : 1, k = ease(want ? 0.75 : 1.1, dt);
   vel.x += (sy * want * room - vel.x) * k; vel.z += (cy * want * room - vel.z) * k;
-  let up = keys.jump ? HELI.rise : keys.run ? -Math.min(HELI.sink, 1.1 + high * 0.8) : 0;
+  let up = keys.jump ? HELI.rise : keys.run ? -Math.min(HELI.sink, 1.2 + high * 0.75) : 0;
   // Rises by itself in front of a slope.
   const fast = Math.hypot(vel.x, vel.z);
   if (fast > 5) { const over = surfaceHeight(pos.x + vel.x * 1.3, pos.z + vel.z * 1.3) + 5 - pos.y; if (over > 0) up = Math.max(up, Math.min(22, over * 1.6)); }
@@ -149,7 +149,7 @@ export function flyTo(p, dt, to, speed = 62) {
   const want = over ? Math.min(speed, 1 + d * 0.42) * smoothstep(5, 18, high) : Math.min(2, d), k = ease(1.1, dt), push = want - Math.hypot(vel.x, vel.z);
   vel.x += (ux * want - vel.x) * (over ? k : ease(4, dt)); vel.z += (uz * want - vel.z) * (over ? k : ease(4, dt));
   if (d > 14) { const e = wrapAngle(Math.atan2(dx, dz) - p.yaw); p.yawRate = clamp(e * 1.4, -1.1, 1.1); p.yaw += p.yawRate * dt; }
-  const up = over ? clamp((alt - pos.y) * 0.9, -13, 24) : -Math.min(8, 1.2 + high * 0.65);
+  const up = over ? clamp((alt - pos.y) * 0.9, -20, 24) : -Math.min(17, 1.2 + high * 0.6);
   vel.y += (up - vel.y) * ease(2.4, dt);
   pos.addScaledVector(vel, dt); hull(p, dt); tilt(p, d > 14 ? push : 0, dt);
   return !c.air && Math.hypot(to.x - pos.x, to.z - pos.z) < 4;

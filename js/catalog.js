@@ -114,6 +114,7 @@ ROSSIGNOL ski-rossignol Hero Athlete|2 1|speed5 hold5 pop-3|stripe|BW WB KB
 ATOMIC ski-atomic Redster S9|2 5|speed7 turn3 pop-3|bolts|RW KR RK
 HEAD ski-led Ledeno doba|2 1|turn6 speed3 pop-3|peaks|IS WI SB
 NORDICA ski-vatra Vatrena zima|2 1|speed6 pop4 hold-3|flames|KO RY OK
+ELAN ski-legenda Legenda|2 1|pop7 speed3 stamina-4|flames|KY RY NY
 FISCHER ski-zlato Zlatna groznica|2 1|speed5 turn5 stamina-4|clean|YK KY YW
 K2 ski-noc Polarna noć|2 1|hold6 turn4 speed-2|splash|NV VK KV`,
   board: `
@@ -121,6 +122,7 @@ BURTON board-burton Good Company|2 1|pop6 turn4 speed-2|clean|KW WK RK
 CAPITA board-capita Ultrafear|2 5|pop8 speed2 hold-3|splash|PY LV KP
 JONES board-led Ledeno doba|2 1|turn6 speed3 pop-3|peaks|IS WI SB
 LIB TECH board-vatra Vatrena zima|2 1|speed6 pop4 hold-3|flames|KO RY OK
+NITRO board-legenda Legenda|2 1|pop7 speed3 stamina-4|flames|KY RY NY
 RIDE board-zlato Zlatna groznica|2 1|speed5 turn5 stamina-4|clean|YK KY YW
 GNU board-noc Polarna noć|2 1|hold6 turn4 speed-2|splash|NV VK KV`,
   boots: `
@@ -130,26 +132,38 @@ POC helmet-poc Skull|2 1|hp8 hold2 speed-1|helmet|WO OW KO
 GIRO helmet-led Ledeno doba|2 1|stamina6 hold2 pop-1|visor|IW WI SW
 SMITH helmet-vatra Vatrena zima|2 1|speed3 pop2 hp-2|visor|KO RY OK
 SWEET PROTECTION helmet-zlato Zlatna groznica|2 1|hp6 speed2 turn-1|visor|YK KY YW
-ANON helmet-noc Polarna noć|2 1|hold4 turn2 stamina-2|ears|NV KV VK`,
+GIRO helmet-zvono Zlatno zvono|2 1|stamina5 hp4 speed-1|ears|YW YK YR
+GIRO helmet-santa Djed Mraz|2 1|stamina5 pop3 hp-2|santa|RW RI RY
+ANON helmet-noc Polarna noć|2 1|hold4 turn2 stamina-2|ears|NV KV VK
+UVEX helmet-luka Luka Raketa|2 1|hp7 speed2 turn-1|visor|WG GW KG`,
   goggles: `
 OAKLEY goggles-oakley Fall Line|2 1|pop3 turn2 hp-2|goggles|SK OK YK
 DRAGON goggles-led Ledeno doba|2 1|turn4 stamina2 pop-1|goggles|IW SW WI
 SMITH goggles-vatra Vatrena zima|2 1|speed3 pop2 hold-1|goggles|OK RK YR
 OAKLEY goggles-zlato Zlatna groznica|2 1|speed3 turn2 hp-2|goggles|YK YW YR
-ANON goggles-noc Polarna noć|2 1|hold3 stamina4 speed-1|goggles|VK VN PV`,
+OAKLEY goggles-zvono Zlatno zvono|2 1|stamina3 turn2 speed-1|goggles|YK YW YR
+ANON goggles-noc Polarna noć|2 1|hold3 stamina4 speed-1|goggles|VK VN PV
+SMITH goggles-marco Marco Turbo|2 1|speed4 turn1 hp-2|goggles|RK RW KR`,
   jacket: `
 THE NORTH FACE jacket-tnf Himalayan|2 1|stamina6 hold3 pop-2|shoulders|YK OK SK
 SPYDER jacket-spyder Titan|2 5|speed4 turn2 stamina-2|chevron|RK KR BW
 MAMMUT jacket-led Ledeno doba|2 1|turn3 stamina4 speed-1|fade|IB WS SW
 HELLY HANSEN jacket-vatra Vatrena zima|2 1|pop4 speed1 hold-1|fade|OK RY KO
 DESCENTE jacket-zlato Zlatna groznica|2 1|speed3 hp4 pop-1|chevron|YK KY YW
-KJUS jacket-noc Polarna noć|2 1|hold3 turn3 stamina-2|fade|NV VP KV`,
+HELLY HANSEN jacket-yeti Yeti|2 1|stamina5 hp4 speed-1|fade|WI IW WA
+KJUS jacket-noc Polarna noć|2 1|hold3 turn3 stamina-2|fade|NV VP KV
+SPYDER jacket-dragan Brzi Dragan|2 1|speed4 hp3 pop-1|chevron|KY YK KR`,
   pants: `
-VOLCOM pants-volcom Guide Gore-Tex|2 1|pop4 turn1 hp-2|baggy|KL FK PK`,
+VOLCOM pants-volcom Guide Gore-Tex|2 1|pop4 turn1 hp-2|baggy|KL FK PK
+VOLCOM pants-yeti Yeti|2 1|stamina4 hold2 speed-1|baggy|WI IW WA
+BURTON pants-matjaz Ledeni Matjaž|2 1|hold4 turn1 stamina-2|stripe|IW WI SI`,
   gloves: `
-DAKINE gloves-dakine Excursion|2 1|hold3 stamina4 speed-1|x|SK LK PK`,
+DAKINE gloves-dakine Excursion|2 1|hold3 stamina4 speed-1|x|SK LK PK
+DAKINE gloves-franz Kaiser Franz|2 1|hold4 speed1 hp-1|x|YK KY RK`,
   pack: `
-MAMMUT pack-mammut Trion|2 1|stamina6 hp6 pop-2|big|OK RK LK`,
+MAMMUT pack-mammut Trion|2 1|stamina6 hp6 pop-2|big|OK RK LK
+MAMMUT pack-spilja Speleolog|2 1|stamina7 hp5 speed-1|big|OK YK KO
+DEUTER pack-toni Tiroler Toni|2 1|stamina8 hp3 pop-2|big|OK KO GK`,
 };
 const KEEP_SHAPE = ['ski', 'board', 'helmet', 'goggles', 'jacket', 'pants', 'pack'];
 export const CATALOG = [...Object.entries(rows), ...Object.entries(prizes).map((e) => [...e, true])].flatMap(([slot, text, prize = false]) => text.trim().split('\n').map((line) => {

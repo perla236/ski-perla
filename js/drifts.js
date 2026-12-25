@@ -1,7 +1,7 @@
 // Heaps of snow: banks the groomer leaves along the runs, and drifts the wind has made in the open.
 // Only for the eye, around the camera; riding through one knocks it flat.
 import * as THREE from '../vendor/three.module.js';
-import { offPiste, surfaceHeight, surfaceNormal, noise2, contact, featureAt, lakeDist, smoothstep } from './world.js';
+import { offPiste, surfaceHeight, surfaceNormal, noise2, contact, featureAt, lakeDist, runOut, smoothstep } from './world.js';
 import { snowMaterial } from './surfaces.js';
 
 const CELL = 5, MAX = 1100, n = new THREE.Vector3(), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -9,7 +9,7 @@ const hash = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7)
 /** The heap in one square of the map, or null. The same everywhere and always. */
 export function heapAt(i, j) {
   const x = (i + 0.15 + 0.7 * hash(i, j, 1)) * CELL, z = (j + 0.15 + 0.7 * hash(i, j, 2)) * CELL, off = offPiste(x, z), pick = hash(i, j, 3);
-  if (off < 0.5 || lakeDist(x, z) < 3) return null;
+  if (off < 0.5 || lakeDist(x, z) < 3 || runOut(x, z)) return null;
   const bank = off < 4.5; if (pick > (bank ? 0.85 : 0.26 + 0.36 * noise2(x / 60, z / 60, 71))) return null;
   if (featureAt(x, z) || contact(x, surfaceHeight(x, z) + 0.3, z, 0.8)) return null;
   const size = hash(i, j, 4), e = 1; let yaw;

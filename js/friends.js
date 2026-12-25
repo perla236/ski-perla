@@ -39,7 +39,7 @@ class Friend {
     if (!s) return;
     const n = s.n, before = p.mode;
     this.here = true;
-    for (const k of ['mode', 'onFoot', 'footAir', 'jumpHeld', 'braking', 'tuck', 'pushing', 'airborne', 'riding', 'powder', 'manual', 'grinding', 'grab', 'sip', 'craft']) p[k] = s[k];
+    for (const k of ['mode', 'onFoot', 'footAir', 'jumpHeld', 'braking', 'tuck', 'pushing', 'airborne', 'riding', 'powder', 'manual', 'grinding', 'grab', 'sip', 'gesture', 'aim', 'toast', 'torch', 'warm', 'craft']) p[k] = s[k];
     p.style = s.board ? 'board' : 'ski';
     p.pos.set(n[0], n[1], n[2]); p.vel.set(n[3], n[4], n[5]); p.up.set(n[6], n[7], n[8]).normalize();
     [p.yaw, p.flip, p.yawRate, p.flipRate] = n.slice(9);

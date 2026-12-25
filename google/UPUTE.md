@@ -1,6 +1,6 @@
 # Računi u Google tablici
 
-Kad ovo napraviš, svi se prijavljuju istim imenom i lozinkom na bilo kojem računalu i mobitelu, bez .json datoteka. Treba ti Google račun i oko 5 minuta. Radi na računalu, ne na mobitelu.
+Kad ovo napraviš, svi se prijavljuju istim imenom i lozinkom na bilo kojem računalu i mobitelu. Treba ti Google račun i oko 5 minuta. Radi na računalu, ne na mobitelu.
 
 Nazivi gumba su na engleskom, u zagradi je kako otprilike pišu na hrvatskom.
 

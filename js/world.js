@@ -268,6 +268,18 @@ export function nearestRun(x, z, far = false) {
 // ---- Other prepared ground -----------------------------------------------
 export const PARK = { x: -195, halfW: 42, z0: 90, z1: 660 };
 export const VILLAGE = { x0: -320, x1: 240, z0: 1380, z1: 1575 };
+/** Combed strips near the cabins, where owners build snowparks of their own: the middle of the upper edge and the way down.
+ *  Looked for once and written down, like the places of the cabins; tests/parks.test.mjs checks them. */
+export const STRIP = { L: 200, half: 15 };
+export const STRIPS = Object.entries({ kronplatz: [-183.67, 772, 6.15], jahorina: [-2166, 2295.22, 2.09], krvavec: [1596, 894.91, 5.24], vogel: [-335.58, 3256, 3.4], nassfeld: [-1627.86, 6556, 5.63], sillian: [535.36, 6932, 0.92] })
+  .map(([area, [x, z, yaw]]) => ({ area, x, z, yaw, dx: Math.sin(yaw), dz: Math.cos(yaw), mx: x + Math.sin(yaw) * STRIP.L / 2, mz: z + Math.cos(yaw) * STRIP.L / 2 }));
+/** Metres down the strip and across it. */
+export const onStrip = (q, x, z) => ({ s: (x - q.x) * q.dx + (z - q.z) * q.dz, w: (x - q.x) * q.dz - (z - q.z) * q.dx });
+const NEAR_STRIP = STRIP.L / 2 + STRIP.half + 85;
+const stripBox = (q, x, z) => { const { s, w } = onStrip(q, x, z); return boxDist(s, w, 0, STRIP.L, -STRIP.half, STRIP.half); };
+function stripDist(x, z) { let d = Infinity; for (const q of STRIPS) if (Math.abs(x - q.mx) < NEAR_STRIP && Math.abs(z - q.mz) < NEAR_STRIP) d = Math.min(d, stripBox(q, x, z)); return d; }
+/** The strip a point lies on, or null. */
+export const stripAt = (x, z, more = 0) => STRIPS.find((q) => Math.abs(x - q.mx) < NEAR_STRIP && Math.abs(z - q.mz) < NEAR_STRIP && stripBox(q, x, z) <= more) || null;
 /** Lift lines, bottom to top. */
 export const LIFT_LINES = [
   { name: 'KRONPLATZ I', kind: 'gondola', a: { x: -75, z: 1402 }, b: { x: -75, z: 8 } },
@@ -296,6 +308,12 @@ export const HUTS = [
   beside('sylvester', 735, -1, 'SONNALM', '#ff9d2e'),
   beside('olang', -480, 1, 'MARCHNER', '#7dff6b'),
   ...AREAS.flatMap((d) => d.huts.map((h) => beside(...h))),
+];
+/** Ski shops halfway down, so nobody has to go to the valley for gear. */
+export const SHOPS = [
+  beside('sylvester', -440, 1, 'SPORT SHOP SYLVESTER', '#19e0ff'), beside('graziani', -230, 1, 'SKI SHOP GRAZIANI', '#7dff6b'),
+  beside('ogorjelica', -40, 1, 'SKI SHOP OGORJELICA', '#19e0ff'), beside('kriska', -340, -1, 'SKI SHOP KRVAVEC', '#ffd23f'), beside('zadnji', -430, -1, 'SPORT SHOP VOGEL', '#19e0ff'),
+  beside('garnitzen', -680, -1, 'SPORT SHOP NASSFELD', '#19e0ff'), beside('watschiger', -420, 1, 'SKI SHOP WATSCHIGER', '#ff9d2e'), beside('ausser', 100, -1, 'SPORT SHOP SILLIAN', '#19e0ff'),
 ];
 export const LINKS = [ // tracks across the benches: x, z, x, z, half width
   [20, -800, -260, -745, 9], [205, -800, 540, -735, 9],
@@ -330,7 +348,7 @@ const clearDist = (x, z) => {
 const PADS = [
   ...LIFT_LINES.filter((l) => DRAGS.includes(l.kind)).flatMap((l) => [l.a, l.b]).map((p) => ({ x: p.x, z: p.z, r: 9, outer: 28 })),
   ...LIFT_LINES.filter((l) => !DRAGS.includes(l.kind)).flatMap((l) => [l.a, l.b]).filter((p) => !(Math.abs(p.x) < 300 && (p.z <= -1400 || p.z >= 1380 && p.z < 1600))).map((p) => ({ x: p.x, z: p.z, r: 19, outer: 44 })),
-  ...HUTS.map((h) => ({ x: h.x, z: h.z, r: 14, outer: 34 })),
+  ...[...HUTS, ...SHOPS].map((h) => ({ x: h.x, z: h.z, r: 14, outer: 34 })),
 ];
 /** Things sorted into squares, so a lookup only sees the few around it. */
 class Squares {
@@ -356,6 +374,14 @@ for (const p of PADS) {
   const near = nearestRun(p.x, p.z).run, to = near.at(clamp(v + 45, near.z0, near.z1));
   LINKS.push([p.x, p.z, to.x, to.z, 7]);
 }
+// So does every strip for a park, from its end: a gentle way back among the others.
+for (const q of STRIPS) {
+  const ex = q.x + q.dx * (STRIP.L - 6), ez = q.z + q.dz * (STRIP.L - 6), { run } = nearestRun(ex, ez); let best = null;
+  for (let d = 45; d <= 130; d += 5) { const v = clamp(run.v(ex, ez) + d, run.z0, run.z1), to = run.at(v), l = Math.hypot(to.x - ex, to.z - ez), turn = Math.acos(clamp(((to.x - ex) * q.dx + (to.z - ez) * q.dz) / l, -1, 1)), cost = turn * 60 + l * 0.3; if (!best || cost < best.cost) best = { cost, to, turn }; }
+  q.out = best; LINKS.push([ex, ez, best.to.x, best.to.z, 8]);
+}
+/** Room to slow down behind the end of a strip. */
+export const runOut = (x, z) => STRIPS.some((q) => { if (Math.abs(x - q.mx) > NEAR_STRIP || Math.abs(z - q.mz) > NEAR_STRIP) return false; const { s, w } = onStrip(q, x, z); return s > 0 && s < STRIP.L + 45 && Math.abs(w) < STRIP.half + 2; });
 const linkSquares = new Squares(LINKS.map((l) => ({ l, x: (l[0] + l[2]) / 2, z: (l[1] + l[3]) / 2, r: Math.hypot(l[2] - l[0], l[3] - l[1]) / 2 + 110 })), 100, (o) => o.r);
 function linkDist(x, z) {
   let d = Infinity;
@@ -363,8 +389,8 @@ function linkDist(x, z) {
   return d;
 }
 
-/** Combed snow: runs, park and links. */
-export const combedDist = (x, z) => Math.min(nearestRun(x, z).dist, parkDist(x, z), linkDist(x, z));
+/** Combed snow: runs, park, links and the strips for parks. */
+export const combedDist = (x, z) => Math.min(nearestRun(x, z).dist, parkDist(x, z), linkDist(x, z), stripDist(x, z));
 
 export const lakeDist = (x, z) => (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) - 1) * LAKE.rz;
 
@@ -416,8 +442,28 @@ function naturalHeight(x, z) {
 
 for (const p of PADS) p.h = naturalHeight(p.x, p.z);
 for (const p of PADS) { const a = areaAt(p.x, p.z); p.sin = a.sin; p.cos = a.cos; }
+// A strip is shaped by the groomer: level from side to side and one even slope, as close to the natural ground as that allows.
+for (const q of STRIPS) {
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], V = [0, 0, 0];
+  for (let s = -10; s <= STRIP.L + 10; s += 10) {
+    let y = 0; for (const w of [-14, -7, 0, 7, 14]) y += naturalHeight(q.x + q.dx * s + q.dz * w, q.z + q.dz * s - q.dx * w) / 5;
+    const t = s / STRIP.L, f = [1, t, t * (1 - t)]; for (let i = 0; i < 3; i++) { V[i] += f[i] * y; for (let j = 0; j < 3; j++) S[i][j] += f[i] * f[j]; }
+  }
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const k = S[j][i] / S[i][i]; for (let n = 0; n < 3; n++) S[j][n] -= k * S[i][n]; V[j] -= k * V[i]; }
+  q.y = V.map((v, i) => v / S[i][i]);
+}
+const EDGE = 26; // over this many metres it runs out into the ground around, never into a run
+function shaped(x, z, h) {
+  for (const q of STRIPS) {
+    if (Math.abs(x - q.mx) > NEAR_STRIP || Math.abs(z - q.mz) > NEAR_STRIP) continue;
+    const { s, w } = onStrip(q, x, z), d = boxDist(s, w, 0, STRIP.L, -STRIP.half, STRIP.half); if (d >= EDGE) continue;
+    const t = s / STRIP.L, k = (1 - smoothstep(0, EDGE, d)) * (d <= 0 ? 1 : smoothstep(0, 6, nearestRun(x, z).dist));
+    h = mix(h, q.y[0] + q.y[1] * t + q.y[2] * t * (1 - t), k);
+  }
+  return h;
+}
 export function getTerrainHeight(x, z) {
-  let h = naturalHeight(x, z);
+  let h = shaped(x, z, naturalHeight(x, z));
   for (const p of padSquares.at(x, z)) {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     if (d < p.outer) h = mix(p.h - (dx * p.sin + dz * p.cos) * 0.04, h, smoothstep(p.r, p.outer, d));
@@ -439,6 +485,11 @@ const PROFILES = {
     return deck * (1 - (s - f.up - f.flat) / (f.L - f.up - f.flat));
   },
   slab: (f) => (s, w, s0) => (s0 < 1.2 ? (f.H * s) / 1.2 : f.H),
+  // Up a snow ramp and over a roof.
+  roof: (f) => (s, w, s0) => (s0 < f.up ? (f.H * s) / f.up : f.H),
+  // A bent rail: up to the middle and down again.
+  bow: (f) => (s, w, s0) => (s0 < 1.2 ? (f.H * s) / 1.2 : f.H + f.arc * Math.sin((Math.PI * (s - 1.2)) / (f.L - 1.2))),
+  waves: (f) => (s, w) => f.H * (0.5 - 0.5 * Math.cos((s / f.L) * f.waves * Math.PI * 2)) * (1 - smoothstep(f.W / 2 - 1.7, f.W / 2, Math.abs(w))),
   log: (f) => () => f.H,
   // Bumps in rows, each row shifted against the next; the field rises gently out of the run.
   moguls: (f) => (s, w) => {
@@ -454,7 +505,7 @@ const PROFILES = {
   },
 };
 
-class Feature {
+export class Feature {
   constructor(kind, shape, x, z, yaw, L, W, H, extra) {
     Object.assign(this, { kind, x, z, L, W, H, dx: Math.sin(yaw), dz: Math.cos(yaw), reach: Math.hypot(L, W / 2) }, extra);
     this.profile = PROFILES[shape](this);
@@ -535,16 +586,33 @@ export const wild = [
   ...areas.slice(1).flatMap((a, i) => wildFeatures(40 + i, 60, (rnd) => a.toWorld(-1150 + rnd() * 2300, -650 + rnd() * 1450), () => a.yaw)),
   ...WILDS.flatMap((w, i) => wildFeatures(50 + i, 45, (rnd) => ({ x: w.x0 + 200 + rnd() * (w.x1 - w.x0 - 400), z: w.z0 + 300 + rnd() * (w.z1 - w.z0 - 500) }), fall)),
 ];
+/** The six legendary jumps, one hidden on every mountain: far from the runs, with a long clear run-in and landing. */
+export const legends = [
+  ['kronplatz', 970, 275, 0.92], ['jahorina', -1885, 1596, 1.43], ['krvavec', 1913, 629, -1.46], ['vogel', 453, 2947, -3.12], ['nassfeld', -2387, 5579, 0.24], ['sillian', 277, 6505, -0.1],
+].map(([area, x, z, yaw], n) => new Feature('legend', 'kicker', x, z, yaw, 15, 9, 3.4, { area, n }));
+const nearLegend = (x, z) => legends.some((f) => { if (Math.abs(x - f.x) > 150 || Math.abs(z - f.z) > 150) return false; const { s, w } = f.local(x, z); return s > -100 && s < 135 && Math.abs(w) < (s > f.L ? 12 : 9); });
+/** Mouths of the caves, facing down the slope: mountain, x, z, yaw. */
+export const CAVES = [['kronplatz', 337, -353, 1], ['jahorina', -1830.5, 2242.5, 0.74], ['krvavec', 2160, 946.5, 0.3], ['vogel', -363.5, 3869.5, 2.63], ['nassfeld', -540.5, 5536.5, 1.11], ['sillian', 609.5, 6679.5, -0.5]];
+const nearCave = (x, z) => CAVES.some(([, cx, cz, yaw]) => { const rx = x - cx, rz = z - cz; if (Math.abs(rx) > 32 || Math.abs(rz) > 32) return false; const s = rx * Math.sin(yaw) + rz * Math.cos(yaw), w = rx * Math.cos(yaw) - rz * Math.sin(yaw); return s > -17 && s < 22 && Math.abs(w) < 9; });
+/** Christmas markets: mountain, u and v on it, on level snow beside the villages. */
+export const MARKETS = [['kronplatz', -245, 1410], ['jahorina', -90, 1070], ['krvavec', 5, 1055], ['vogel', -25, 1055], ['nassfeld', -65, 1405], ['sillian', 85, 1075]];
+export const squares = MARKETS.map(([area, u, v]) => areaById[area].toWorld(u, v));
+const nearMarket = (x, z) => squares.some((m) => Math.abs(x - m.x) < 21 && Math.abs(z - m.z) < 21);
 /** Mogul fields along one edge of steep runs, clear of races and lifts. */
 export const moguls = [['sylvester', -300, 1], ['herrnegg', -1030, -1], ['lorenzi', 330, -1], ['ogorjelica', 140, 1], ['rajska', -610, 1], ['skocine', 90, -1], ['skocine2', -40, -1], ['zvoh', -860, 1], ['krvavec', -30, -1], ['krzisce', 790, 1], ['njivice', -820, 1], ['graben', 240, 1], ['konta', -630, 1], ['zadnji', -660, -1], ['hohe', -960, 1], ['hohe', -860, -1], ['trogkofel', -520, 1], ['garnitzen', -500, -1], ['kamm', -330, 1], ['thurntaler', -330, -1]].map(([id, v, side]) => {
   const r = runById[id], a = r.at(v), b = r.at(v + 70), w = side * (r.half(v + 35) - 8), yaw = Math.atan2(b.x - a.x, b.z - a.z);
   return Object.assign(new Feature('moguls', 'moguls', a.x + Math.cos(yaw) * w, a.z - Math.sin(yaw) * w, yaw, 70, 12, 0.62), { run: r, v });
 });
-export const features = [...kickers, ...redKickers, ...park, ...wild, ...moguls];
+export const features = [...kickers, ...redKickers, ...park, ...wild, ...moguls, ...legends];
+
+/** What owners have built on their strips just now. */
+let laid = [];
+export function layPieces(area, pieces) { STRIPS.find((q) => q.area === area).pieces = pieces; laid = STRIPS.filter((q) => q.pieces?.length); }
 
 const featureSquares = new Squares(features, 40, (f) => f.reach);
 export function featureAt(x, z) {
   for (const f of featureSquares.at(x, z)) if (f.contains(x, z)) return f;
+  for (const q of laid) if (Math.abs(x - q.mx) < 130 && Math.abs(z - q.mz) < 130) for (const f of q.pieces) if (f.contains(x, z)) return f;
   return null;
 }
 
@@ -624,7 +692,7 @@ function scatter(rnd, gx0, gx1, gz0, gz1) {
       if (c >= 0.62 && c <= 0.985) continue;
       const x = (gx + 0.1 + 0.8 * a) * CELL, z = (gz + 0.1 + 0.8 * b) * CELL, dense = c > 0.985 ? 0 : forestDensity(x, z) * 0.6 + 0.02;
       if (c <= 0.985 && c >= dense) continue;
-      if (offPiste(x, z) < 5 || nearLift(x, z) < 8 || blocked(x, z)) continue;
+      if (offPiste(x, z) < 5 || nearLift(x, z) < 8 || blocked(x, z) || runOut(x, z) || nearLegend(x, z) || nearCave(x, z) || nearMarket(x, z)) continue;
       if (c <= 0.985) {
         if (c >= dense * treeline(x, z)) continue;
         const s = 0.8 + d * 0.9;
@@ -679,7 +747,9 @@ for (const a of areas.slice(1)) {
 }
 const LAKE_ZONE = { name: 'JEZERO', note: 'zaleđeno, drži se pravca', color: 0x9fd8ff };
 for (const w of WILDS) w.zone = { name: w.name, note: 'bez staza, samo snijeg', color: 0x7fd6a0 };
+for (const q of STRIPS) q.zone = { name: 'SNOWPARK KRAJ KOLIBE', note: 'mjesto za tvoj park', color: 0xff4f9a };
 for (const h of HUTS) h.zone = { name: h.name, note: 'birtija uz stazu', color: 0xffc531 };
+for (const h of SHOPS) h.zone = { name: h.name, note: 'dućan uz stazu', color: 0x19e0ff };
 const STATION_ZONES = LIFT_LINES.flatMap((l) => [[l.a, 'donja stanica'], [l.b, 'gornja stanica']]).filter(([p]) => Math.abs(p.x) > 300 || p.z > -1400 && p.z < 1380).map(([p, note]) => ({ p, zone: null, note }));
 STATION_ZONES.forEach((s) => { s.zone = { name: LIFT_LINES.find((l) => l.a === s.p || l.b === s.p).name, note: s.note, color: 0xffc531 }; });
 /** Zone under the player, or null where it is ambiguous and the last one should stay. */
@@ -688,9 +758,10 @@ export function zoneAt(x, z) {
   if (summitDist(x, z) < -20) return ZONES.summit;
   if (lakeDist(x, z) < 0) return LAKE_ZONE;
   for (const a of areas) if (a.zone && Math.hypot(x - a.start.x, z - a.start.z) < 45) return a.zone; else if (a.foot && a.near(x, z) && a.v(x, z) > a.finish + 30 && Math.abs(a.u(x, z)) < 450) return a.foot;
-  for (const h of HUTS) if (Math.hypot(x - h.x, z - h.z) < 15) return h.zone;
+  for (const h of [...HUTS, ...SHOPS]) if (Math.hypot(x - h.x, z - h.z) < 15) return h.zone;
   for (const s of STATION_ZONES) if (Math.hypot(x - s.p.x, z - s.p.z) < 17) return s.zone;
   if (parkDist(x, z) < 0) return ZONES.park;
+  const strip = stripAt(x, z); if (strip) return strip.zone;
   const { run: r, dist, second } = nearestRun(x, z);
   if (dist < 0) return second < 0 ? null : r;
   if (offPiste(x, z) < 14) return null;

@@ -183,6 +183,10 @@ export function hatPart(look, I, n = 20) {
     out.push(...as(AREA.knit, loft([[0.04, 0.112, 0.124, -0.008], [0.08, 0.119, 0.131, -0.01], [0.13, 0.109, 0.118, -0.017], [0.17, 0.079, 0.085, -0.026], [0.194, 0.043, 0.048, -0.034], [0.204, 0.002, 0.002, -0.037]], n + 6, lid, 0.012, (a, y) => 0.003 * sin(a * 3 + 1) * ease(0.09, 0.15, y) + 0.0016 * sin(y * 150 + 2 * sin(a * 2)) * ease(0.085, 0.13, y))));
     out.push(...as(AREA.knit, loft([[0.03, 0.107, 0.119, -0.006], [0.036, 0.12, 0.132, -0.006], [0.062, 0.1245, 0.1365, -0.008], [0.087, 0.122, 0.133, -0.01], [0.094, 0.111, 0.122, -0.01]], n + 6, two, 0.0075).map((o) => put(o, 0, 0, 0, -0.07))));
     const many = detail === 2 ? 44 : 7; for (let i = 0; i < many; i++) { const t = 1 - ((i + 0.5) / many) * 2, r = Math.sqrt(1 - t * t) * 0.026; out.push(...as(AREA.knit, ball(detail === 2 ? 0.0098 : 0.022, detail === 2 ? 0.0098 : 0.022, detail === 2 ? 0.0098 : 0.022, i % 2 ? two : I('lid2', 0.86), sin(i * 2.4) * r, 0.22 + t * 0.026, -0.036 + cos(i * 2.4) * r, -1))); }
+  } else if (head === 'santa') { // red felt that falls to the back, white fur around the edge, a pompom at the tip
+    out.push(...as(AREA.cloth, loft([[0.05, 0.112, 0.124, -0.008], [0.1, 0.115, 0.127, -0.012], [0.15, 0.1, 0.11, -0.026], [0.195, 0.076, 0.082, -0.052], [0.228, 0.055, 0.058, -0.087], [0.243, 0.04, 0.042, -0.122], [0.24, 0.028, 0.03, -0.152], [0.228, 0.002, 0.002, -0.17]], n + 6, lid, 0.012, (a, y) => 0.005 * sin(a * 4 + y * 30) * ease(0.1, 0.18, y))));
+    out.push(...as(AREA.knit, loft([[0.026, 0.106, 0.118, -0.006], [0.034, 0.124, 0.136, -0.006], [0.058, 0.132, 0.144, -0.008], [0.084, 0.127, 0.139, -0.01], [0.093, 0.112, 0.123, -0.01]], n + 6, two, 0.009, (a, y) => 0.0035 * sin(a * 23 + y * 160))));
+    out.push(...as(AREA.knit, ball(0.036, 0.036, 0.036, two, 0, 0.222, -0.186, -1)));
   } else if (head === 'cap') {
     out.push(...as(AREA.cloth, loft([[0.04, 0.111, 0.123, -0.006], [0.06, 0.112, 0.124, -0.006], [0.1, 0.106, 0.118, -0.008], [0.135, 0.076, 0.086, -0.011], [0.15, 0.04, 0.045, -0.012], [0.155, 0.004, 0.004, -0.012]], n, (x, y, z) => (abs(Math.atan2(x, z + 0.008)) < PI / 3 ? two : lid), 0.0125)));
     out.push(...as(AREA.cloth, brim(I('lid', 0.85))), ball(0.009, 0.006, 0.009, lid, 0, 0.156, -0.012, 0));
@@ -191,7 +195,7 @@ export function hatPart(look, I, n = 20) {
   return out;
 }
 export function eyewearPart(look, I) {
-  const out = [], lens = I('goggles'), frame = I(DARK), hard = HELMETS.includes(look.head), soft = ['beanie', 'cap', 'headband'].includes(look.head), up = look.glasses === 'up' && look.head !== 'hair';
+  const out = [], lens = I('goggles'), frame = I(DARK), hard = HELMETS.includes(look.head), soft = ['beanie', 'cap', 'headband', 'santa'].includes(look.head), up = look.glasses === 'up' && look.head !== 'hair';
   if (look.goggles === null || look.head === 'visor') return out;
   if (look.glasses === 'shades') {
     for (const s of [-1, 1]) { out.push(wrap(0.112, 0.128, -0.006, 0.038, s * 0.33 - 0.24, s * 0.33 + 0.24, lens, 0.006, 0, 6), wrap(0.1135, 0.1295, 0.034, 0.043, s * 0.33 - 0.27, s * 0.33 + 0.27, frame, 0.008, 0, 6), box(0.005, 0.008, 0.11, frame, s * 0.108, 0.034, 0.05, 0, s * 0.06)); }

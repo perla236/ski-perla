@@ -1,6 +1,6 @@
 // What stands on the mountain and in the village. Layout and collision only; buildings.js draws it.
 import './lifts.js'; // pylons first, so nothing is put on top of them
-import { addRound, addSolid, getTerrainHeight, runById, runs, combedDist, featureAt, contact, HUTS, START, WORLD, areas, areaById } from './world.js';
+import { addRound, addSolid, getTerrainHeight, runById, runs, combedDist, featureAt, contact, HUTS, SHOPS, START, WORLD, areas, areaById } from './world.js';
 import { AREAS } from './areas.js';
 
 const S = Math.PI; // doors facing the mountain
@@ -26,6 +26,7 @@ export const buildings = [
   b(-104, -1512, 0, 20, 11, 2, 0xa5633a, 0x26415e, 'CIMA', '#ffd23f'),
   b(200, -1488, -0.35, 15, 10, 1, 0xa5633a, 0x2f5a46, 'SKI & BOARD SHOP', '#19e0ff'),
   ...huts,
+  ...SHOPS.map((h, i) => b(h.x - Math.sin(h.yaw) * 4.5, h.z - Math.cos(h.yaw) * 4.5, h.yaw, 18, 10, 1 + (i % 2), WOOD[(i + 2) % 4], ROOF[(i + 1) % 4], h.name, h.neon)),
   // A small village at the foot of every other mountain, doors facing the slope.
   ...AREAS.flatMap((d) => {
     const a = areaById[d.id];

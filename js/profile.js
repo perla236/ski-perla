@@ -1,3 +1,7 @@
+import { cleanHome } from './homesave.js';
+import { cleanMissions } from './missionsave.js';
+import { cleanSecrets } from './secretsave.js';
+import { cleanWinter } from './wintersave.js';
 import { START_MONEY, cleanGear, cleanSets } from './economy.js';
 import { SHADES } from './catalog.js';
 import { cleanCareer } from './career.js';
@@ -24,7 +28,7 @@ export const OPTIONS = [
   { tab: 'face', key: 'hair', label: 'Frizura', choices: { short: 'Kratka', side: 'Šiške', long: 'Duga', waves: 'Valovita', bob: 'Bob', pony: 'Rep', twin: 'Dva repa', bun: 'Punđa', plait: 'Pletenica', braids: 'Pletenice', curly: 'Kovrče', dreads: 'Dredovi', afro: 'Afro', mohawk: 'Čiroki', bald: 'Ćelav' } },
   { tab: 'face', key: 'hairColor', label: 'Boja kose', colors: HAIR, free: true },
   { tab: 'face', key: 'beard', label: 'Brada', choices: { none: 'Bez', stubble: 'Neobrijan', mustache: 'Brkovi', goatee: 'Bradica', full: 'Puna', long: 'Duga' } },
-  { tab: 'head', key: 'head', label: 'Na glavi', choices: { helmet: 'Kaciga', visor: 'S vizirom', ears: 'S ušima', beanie: 'Kapa', cap: 'Šilterica', headband: 'Traka', hair: 'Ništa' } },
+  { tab: 'head', key: 'head', label: 'Na glavi', choices: { helmet: 'Kaciga', visor: 'S vizirom', ears: 'S ušima', beanie: 'Kapa', cap: 'Šilterica', headband: 'Traka', hair: 'Ništa', santa: 'Djed Mraz' } },
   { tab: 'head', key: 'lid', label: 'Boja', colors: SHADES, free: true },
   { tab: 'head', key: 'lid2', label: 'Detalj', colors: SHADES, free: true },
   { tab: 'head', key: 'glasses', label: 'Naočale', choices: { goggles: 'Skijaške', up: 'Podignute', shades: 'Sunčane' } },
@@ -94,7 +98,7 @@ export function cleanProfile(saved) {
     money: Math.round(num(saved.money, START_MONEY, 1e7)), xp: Math.round(num(saved.xp, 0, 1e7)), ...gear, sets: cleanSets(saved.sets, gear.owned),
     hp: Math.max(1, num(saved.hp, 100, 130)), stamina: num(saved.stamina, 100, 130),
     stats: Object.fromEntries(['combos', 'races', 'medals', 'falls', 'meals', 'rescues'].map((s) => [s, Math.round(num(saved.stats?.[s], 0, 1e7))])),
-    career: cleanCareer(saved.career),
+    career: cleanCareer(saved.career), missions: cleanMissions(saved.missions), home: cleanHome(saved.home), secrets: cleanSecrets(saved.secrets), winter: cleanWinter(saved.winter),
     radio: [0, 1, 2, 3].includes(saved.radio) ? saved.radio : -1,
     pos: Array.isArray(saved.pos) && saved.pos.length === 2 && saved.pos.every(Number.isFinite) ? saved.pos : null,
   };

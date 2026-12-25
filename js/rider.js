@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { surfaceHeight, clamp } from './world.js';
 import { DEFAULT_LOOK } from './profile.js';
+import { GESTURES, HELD, RAISED } from './gesture.js';
 import { bending, buildParts, isWoman, solid } from './figure.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -102,6 +103,7 @@ export class Rider {
     this.origin = V();
     this.foot = 0; this.gait = 0; // 0 clipped in, 1 on foot
     this.loose = null;
+    this.gest = 0; this.gestT = 0; this.shown = 0; this.wound = 0; this.toss = 9; this.smack = 0; this.clink = 0; // hands that say or throw something, see fun.js
   }
 
   dress(style, look = this.look || DEFAULT_LOOK) {
@@ -162,7 +164,7 @@ export class Rider {
     this.phase += dt * 6.5;
     const target = this.pickPose(p, speed), k = 1 - Math.exp(-(p.mode === 'air' ? 9 : 11) * dt);
     for (const key in this.pose) this.pose[key] += (target[key] - this.pose[key]) * k;
-    const o = this.pose;
+    const o = this.acting(dt, p);
 
     const wantLean = p.grinding ? (p.balance || 0) * 0.6 : p.onFoot || p.mode === 'lift' ? 0 : p.airborne ? p.yawRate * 0.04 : clamp(Math.atan2(speed * p.yawRate, gravity), -0.95, 0.95);
     this.lean += (wantLean - this.lean) * (1 - Math.exp(-10 * dt));
@@ -203,6 +205,10 @@ export class Rider {
     }
     this.sip = (this.sip || 0) + ((p.sip ? 1 : 0) - (this.sip || 0)) * (1 - Math.exp(-7 * dt));
     if (this.sip > 0.02) J.haR.lerp(t3.set(-0.06, -0.08, 0.17).applyQuaternion(this.headQ).add(J.head), this.sip * (0.8 + 0.2 * Math.sin(this.phase * 0.9)));
+    if (this.wound > 0.02 || this.toss < 0.4) { // a snowball: arm back over the shoulder, then forward
+      const f = this.toss < 0.4 ? Math.min(1, this.toss / 0.16) : 0, w = this.toss < 0.4 ? 1 - Math.max(0, (this.toss - 0.2) / 0.2) : this.wound;
+      J.haR.lerp(t3.set(-0.34 + 0.24 * f, 0.2 - 0.22 * f * f, -0.24 + 0.72 * f).applyAxisAngle(Y, p.aimYaw ?? p.yaw).add(J.neck), w);
+    }
     for (const s of ['L', 'R']) {
       const x = s === 'L' ? 1 : -1, hand = J['ha' + s], sh = J['sh' + s];
       const step = this.gait + (x > 0 ? 0 : Math.PI);
@@ -232,6 +238,15 @@ export class Rider {
       for (const j of JOINTS) J[j].lerpVectors(this.from[j], t1.copy(J[j]), e);
     }
     this.draw(false, o);
+  }
+
+  /** The pose with a gesture, a raised glass or a snowball in the face laid over it. */
+  acting(dt, p) {
+    const g = p.toast ? -1 : p.gesture && GESTURES[p.gesture] ? p.gesture : p.torch ? 'torch' : p.warm ? 'warm' : p.mug ? 'mug' : 0; this.gestT += dt; if (g && g !== this.gest) { this.gest = g; this.gestT = 0; }
+    this.shown += ((g ? 1 : 0) - this.shown) * (1 - Math.exp(-9 * dt)); this.smack *= Math.exp(-5 * dt); this.clink *= Math.exp(-7 * dt); this.toss += dt; this.wound += ((p.aim ? 1 : 0) - this.wound) * (1 - Math.exp(-14 * dt));
+    this.free = this.shown > 0.15 || this.wound > 0.1 || this.toss < 0.4; if (this.shown < 0.01 && this.smack < 0.01) return this.pose;
+    const o = { ...this.pose }, over = this.shown < 0.01 ? {} : HELD[this.gest] ? HELD[this.gest] : this.gest < 0 ? { ...RAISED, rz: RAISED.rz + 0.12 * this.clink } : GESTURES[this.gest].pose(this.gestT, this.pose);
+    for (const k in over) o[k] += (over[k] - o[k]) * this.shown; o.tp += 0.3 * this.smack; o.hp += 0.5 * this.smack; o.tr += 0.2 * this.smack; return o;
   }
 
   startCrash(vel) {
@@ -289,7 +304,7 @@ export class Rider {
       else boot.quaternion.copy(this.body).multiply(new THREE.Quaternion().setFromAxisAngle(Y, x * 0.2));
       if (this.style === 'ski') {
         P['po' + s].position.copy(J['ha' + s]);
-        P['po' + s].visible = !this.onBack && !this.stowed;
+        P['po' + s].visible = !this.onBack && !this.stowed && !this.free;
         if (limp) P['po' + s].quaternion.copy(P['fo' + s].quaternion);
         else basis(t2.set(-x * o.px, -o.py, -o.pz2).applyQuaternion(this.q), fwd, P['po' + s].quaternion);
         if (this.onBack && !limp) this.carry(P['ski' + s], x * 0.075, x * 0.05);

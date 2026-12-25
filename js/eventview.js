@@ -8,7 +8,7 @@ import { Rider } from './rider.js';
 import { DEFAULT_LOOK } from './profile.js';
 import { PHYS } from './config.js';
 import { neonGate } from './races.js';
-import { goldAt, frontAt, SAFE } from './events.js';
+import { goldAt, frontAt, columnAt, SAFE } from './events.js';
 
 const PUFFS = 520, box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), GOLD = 0xf2b21c;
 const LOOK = { ...DEFAULT_LOOK, jacket: GOLD, accent: 0xfff0b0, pants: GOLD, gloves: 0xfff0b0, boots: GOLD, head: 'helmet', lid: GOLD, lid2: 0xfff0b0, goggles: 0x15161c, gear: GOLD, gear2: 0xfff0b0, poles: GOLD, pattern: 'plain', pack: 'none', neck: 'none' };
@@ -39,9 +39,9 @@ export class EventView {
     this.time += dt;
     const live = e && t >= 0, done = e && t > e.end - e.start, show = e && !done, kind = show ? e.kind : '';
     let at = null;
-    if (kind) at = kind === 'gold' && live ? goldAt(e, t) : kind === 'slide' ? e.spot : kind === 'race' ? e.from : e.spot;
+    if (kind) at = kind === 'gold' && live ? goldAt(e, t) : kind === 'torch' ? columnAt(e, t, 0) : kind === 'slide' ? e.spot : kind === 'race' ? e.from : e.spot;
     const far = at ? Math.hypot(at.x - cam.x, at.z - cam.z) : 1e9;
-    this.beacon.visible = far < 2600 && far > 14 && kind !== 'jam';
+    this.beacon.visible = far < 2600 && far > 14 && kind !== 'jam' && !(kind === 'torch' && live && far < 260);
     if (kind === 'jam') this.beacon.visible = far < 2600 && far > 60;
     if (this.beacon.visible) { this.beacon.position.set(at.x, surfaceHeight(at.x, at.z), at.z); this.beacon.material.color.setHex(e.color); this.beacon.scale.setScalar(1 + Math.sin(this.time * 2.4) * 0.08); this.beacon.scale.y = 1; }
     if (at && far < 900 && kind !== 'race') this.label.at(at.x, surfaceHeight(at.x, at.z) + (kind === 'speed' ? 7 : kind === 'gold' ? 2.2 : 4), at.z, cam, 1.3), this.label.set(kind === 'slide' ? 'CILJ' : e.name); else this.label.hide();

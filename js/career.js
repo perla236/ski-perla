@@ -114,7 +114,7 @@ export function cleanCareer(s) {
     deals: (Array.isArray(s.deals) ? s.deals : []).filter((d) => d && Object.hasOwn(sponsorById, d.id) && Number.isInteger(d.end) && !seen.has(d.id) && seen.add(d.id)).slice(0, 3).map((d) => ({ id: d.id, end: d.end, v: three(d.v, (x) => num(x)), paid: three(d.paid, (x) => x === true), day: whole(d.day, 1e6), dv: num(d.dv), done: d.done === true })),
     trust: Object.fromEntries(SPONSORS.filter((x) => whole(s.trust?.[x.id], 99)).map((x) => [x.id, whole(s.trust[x.id], 99)])),
     week0: whole(s.week0, 1e6), left: (Array.isArray(s.left) ? s.left : []).filter((id) => Object.hasOwn(sponsorById, id)).slice(0, 12),
-    rank: whole(s.rank, 4), wins: whole(s.wins, 1e6), duels: whole(s.duels, 1e6),
+    rank: whole(s.rank, 4), wins: whole(s.wins, 1e6), duels: whole(s.duels, 1e6), tags: whole(s.tags, 1e6), tagWins: whole(s.tagWins, 1e6),
     rivals: (Array.isArray(s.rivals) ? s.rivals : []).filter((r) => Array.isArray(r) && typeof r[0] === 'string' && Number.isFinite(r[1])).slice(0, 30).map(([n, v]) => [n.slice(0, 16), whole(v, 1e5)]),
   };
 }

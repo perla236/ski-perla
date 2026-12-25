@@ -10,7 +10,7 @@ const box = (w, h, d, x = 0, y = 0, z = 0, rx = 0) => new THREE.BoxGeometry(w, h
 const tube = (r0, r1, l, x, y, z, sides = 14) => new THREE.CylinderGeometry(r0, r1, l, sides).rotateX(Math.PI / 2).translate(x, y, z); // r0 at the front
 const bar = (r, w, x, y, z) => new THREE.CylinderGeometry(r, r, w, 8).rotateZ(Math.PI / 2).translate(x, y, z);
 const DARK = 0x1b1e2a, STEEL = 0x8c97a8;
-const sledBody = () => merge([
+export const sledBody = () => merge([
   [box(0.5, 0.22, 1.75, 0, 0.17, -0.5), DARK], [tube(0.17, 0.17, 0.52, 0, 0.17, 0, 8).rotateY(Math.PI / 2).translate(0, 0, 0.36), 0x2b3040], [tube(0.17, 0.17, 0.52, 0, 0.17, 0, 8).rotateY(Math.PI / 2).translate(0, 0, -1.36), 0x2b3040],
   ...Array.from({ length: 9 }, (_, i) => [box(0.54, 0.05, 0.05, 0, 0.055, 0.25 - i * 0.2), 0x3a4052]),
   [hull([[1.32, 0.06, 0.4, 0.5], [1.12, 0.3, 0.3, 0.66], [0.7, 0.42, 0.26, 0.86], [0.25, 0.4, 0.28, 0.9], [-0.05, 0.27, 0.3, 0.68], [-0.06, 0.01, 0.45, 0.5]]), 0xd8202f],
@@ -20,7 +20,7 @@ const sledBody = () => merge([
   [box(0.44, 0.2, 0.05, 0, 0.98, -1.36), DARK], [box(0.4, 0.06, 0.03, 0, 0.8, -1.44), 0xff3b30], [box(0.42, 0.05, 0.3, 0, 0.4, -1.5), DARK],
   ...[1, -1].flatMap((s) => [[box(0.36, 0.05, 0.07, s * 0.34, 0.34, 0.85, 0), STEEL], [box(0.09, 0.3, 0.09, s * 0.5, 0.27, 0.86), STEEL]]),
 ]);
-const sledSki = () => merge([[box(0.17, 0.035, 1.0, 0, 0.03, 0), 0xffc531], [box(0.17, 0.035, 0.28, 0, 0.1, 0.6, -0.55), 0xffc531], [box(0.04, 0.09, 0.8, 0, 0.08, 0), DARK]]);
+export const sledSki = () => merge([[box(0.17, 0.035, 1.0, 0, 0.03, 0), 0xffc531], [box(0.17, 0.035, 0.28, 0, 0.1, 0.6, -0.55), 0xffc531], [box(0.04, 0.09, 0.8, 0, 0.08, 0), DARK]]);
 
 /** pilot: somebody at the controls of the taxi */
 function heliBody(main, trim, pilot) {

@@ -6,6 +6,7 @@ import { lifts } from './lifts.js';
 import { hourAt, mix, skyAt, weatherAt } from './sky.js';
 import { addCullable, view } from './scenery.js';
 import { U } from './surfaces.js';
+import { glows } from './winter.js';
 
 const FLAKES = 1500, BOX = 36, MOON = new THREE.Vector3(-0.45, 0.75, -0.5).normalize(), CELL = 200;
 const set = (color, [r, g, b]) => color.setRGB(r, g, b, THREE.SRGBColorSpace);
@@ -38,7 +39,7 @@ export class Atmosphere {
 
   /** Pools of light on the snow and a glow at every lamp. One real light each would be far too slow. */
   buildLamps(soft) {
-    this.heads = [...floods.map((f) => ({ x: f.x, y: f.y + 8, z: f.z, px: f.px, pz: f.pz, r: 17 })), ...lamps.map((l) => ({ x: l.x, y: l.y + 4.7, z: l.z, px: l.x, pz: l.z, r: 9 }))];
+    this.heads = [...floods.map((f) => ({ x: f.x, y: f.y + 8, z: f.z, px: f.px, pz: f.pz, r: 17 })), ...lamps.map((l) => ({ x: l.x, y: l.y + 4.7, z: l.z, px: l.x, pz: l.z, r: 9 })), ...glows];
     this.pool = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const squares = new Map(), RINGS = 5, SIDES = 14;
     for (const h of this.heads) {
@@ -79,7 +80,7 @@ export class Atmosphere {
     sun.position.copy(cam).addScaledVector(this.sunDir, 3400); halo.position.copy(sun.position); moon.position.copy(cam).addScaledVector(MOON, 3400); stars.position.copy(cam);
     dir.copy(s.sunLight > 0 ? this.lightDir : MOON).multiplyScalar(150);
     // Fade out, move to the closest lamp, fade in.
-    const same = this.lamp && near.position.x === this.lamp.x && near.position.z === this.lamp.z, want = same ? 22 * s.night : 0;
+    const same = this.lamp && near.position.x === this.lamp.x && near.position.z === this.lamp.z, want = same ? 22 * s.night * (this.lamp.k ?? 1) : 0;
     near.intensity += clamp(want - near.intensity, -160 * dt, 160 * dt);
     if (!same && near.intensity < 1 && this.lamp) near.position.set(this.lamp.x, this.lamp.y, this.lamp.z);
     this.fall(dt, cam);
@@ -122,7 +123,7 @@ export class Atmosphere {
 
   pickLamp(at) {
     let best = 45; this.lamp = null;
-    for (const h of this.heads) { const d = Math.hypot(h.px - at.x, h.pz - at.z); if (d < best) { best = d; this.lamp = h; } }
+    for (const list of [this.heads, this.more || []]) for (const h of list) { const d = Math.hypot(h.px - at.x, h.pz - at.z); if (d < best) { best = d; this.lamp = h; } }
   }
 
   /** Flakes live in a box that wraps around the camera. */

@@ -35,10 +35,14 @@
   <div id="touch" hidden>
     <div id="stick"><i id="knob"></i></div>
     <div id="touchTop"><button type="button" data-tap="KeyK">Karta</button><button type="button" data-tap="KeyT">Chat</button><button type="button" data-tap="KeyR">Radio</button><button type="button" data-tap="Escape" aria-label="Pauza" class="stop"><i></i><i></i></button></div>
-    <div id="touchPad"><b data-hold="Space" class="jump">Skok</b><b data-hold="ShiftLeft" class="run">Manual</b><b data-hold="KeyQ" class="g1" hidden></b><b data-hold="KeyE" class="g2" hidden></b><b data-hold="KeyC" class="g3" hidden></b><button type="button" data-tap="KeyF" id="gearTap" hidden>Skini</button></div>
+    <div id="touchPad"><b data-hold="Space" class="jump">Skok</b><b data-hold="ShiftLeft" class="run">Manual</b><b data-hold="KeyQ" class="g1" hidden></b><b data-hold="KeyE" class="g2" hidden></b><b data-hold="KeyC" class="g3" hidden></b><b data-hold="Snow" class="snow" hidden>Gruda</b><button type="button" data-tap="KeyC" id="gestTap" hidden>Geste</button><button type="button" data-tap="KeyZ" id="rocketTap" hidden>Raketa</button><button type="button" data-tap="KeyF" id="gearTap" hidden>Skini</button></div>
   </div>
+  <div id="aim" hidden><i></i></div>
   <button type="button" id="prompt" tabindex="-1" hidden></button>
 </div>
+
+<div id="splat"></div>
+<div id="wheel" role="dialog" aria-label="Geste" hidden></div>
 
 <div id="tune" hidden>
   <h2>Osjećaj vožnje</h2>
@@ -68,6 +72,16 @@
   </div>
 </div>
 
+<div id="talk" role="dialog" aria-labelledby="talkName" aria-describedby="talkText" hidden>
+  <h2 id="talkName"></h2><p id="talkText"></p><p id="talkTerms"></p>
+  <div class="row"><button type="button" id="talkYes" class="go">Može, idemo</button><button type="button" id="talkNo" class="small">Ne sad</button></div>
+</div>
+
+<div id="homeDoor" role="dialog" aria-labelledby="homeTitle" hidden>
+  <h2 id="homeTitle"></h2><p id="homeMoney"></p><div id="homeRows"></div><p id="homeNote" role="status"></p>
+  <div class="row"><button type="button" id="homeClose" class="small">Zatvori</button></div>
+</div>
+
 <div id="rent" role="dialog" aria-labelledby="rentTitle" hidden>
   <h2 id="rentTitle">Najam vozila</h2><p id="rentMoney"></p>
   <button type="button" data-rent="heal" hidden><b></b><span></span></button>
@@ -80,7 +94,7 @@
 <div id="pause" role="dialog" aria-labelledby="pauseTitle" hidden>
   <div class="side"><h2 id="pauseTitle">Pauza</h2><p id="pauseNote"></p>
     <nav class="list" id="pauseNav">
-      <button type="button" id="goOn">Nastavi</button><button type="button" data-page="career">Izazovi</button><button type="button" id="pauseMap">Karta</button><button type="button" id="pauseReplay">Replay i foto</button><button type="button" id="pauseBag">Inventar</button><button type="button" data-page="players">Igrači</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" id="pauseQuit" hidden>Odustani od utrke</button><button type="button" id="pauseBoard" class="thumbs">Ljestvica</button><button type="button" id="pauseRun" class="thumbs">Natrag na stazu</button><button type="button" id="pauseTop">Natrag na vrh</button><button type="button" id="toMenu">Glavni izbornik</button>
+      <button type="button" id="goOn">Nastavi</button><button type="button" data-page="career">Izazovi</button><button type="button" id="pauseMap">Karta</button><button type="button" id="pauseReplay">Replay i foto</button><button type="button" id="pauseBag">Inventar</button><button type="button" data-page="players">Igrači</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" id="pauseQuit" hidden>Odustani od utrke</button><button type="button" id="pauseBoard" class="thumbs">Ljestvica</button><button type="button" id="pauseRun" class="thumbs">Natrag na stazu</button><button type="button" id="pauseHome" hidden>U kolibu</button><button type="button" id="pauseTop">Natrag na vrh</button><button type="button" id="toMenu">Glavni izbornik</button>
     </nav></div>
   <div class="page" id="pauseBody" hidden><div id="playersPage" hidden></div></div>
 </div>
@@ -93,10 +107,9 @@
     <label class="nick">Lozinka <input id="loginPass" type="password" maxlength="64" autocomplete="current-password"></label>
     <div class="row"><button id="loginGo" class="small" type="submit">Prijava</button><button id="loginNew" class="small" type="button">Novi račun</button></div>
     <p id="loginStatus" role="status"></p>
-    <div class="row"><button id="loginGuest" class="quiet small" type="button">Igraj kao gost</button><button id="loginImport" class="quiet small" type="button">Uvezi (.json)</button></div>
+    <div class="row"><button id="loginGuest" class="quiet small" type="button">Igraj kao gost</button></div>
     <p id="loginNote">Račun postoji samo u ovom pregledniku. Nemoj koristiti lozinku koju imaš drugdje. Zaboravljena se ne može vratiti.</p>
   </form>
-  <input id="saveFile" type="file" accept=".json,application/json" hidden>
 </div>
 
 <div id="menu">
@@ -132,11 +145,11 @@
     <div id="controls" hidden></div>
     <div id="install" hidden>
       <p id="installHow"></p><div class="row"><button type="button" id="installGo" class="go" hidden>Instaliraj igru</button></div>
-      <p id="installSave" hidden>Instalirana igra na iPhoneu kreće s praznim spremištem. Napredak iz Safarija prenesi preko Račun: Izvezi, pa u aplikaciji Uvezi.</p>
+      <p id="installSave" hidden>Instalirana igra na iPhoneu kreće s praznim spremištem. Prijavi se istim imenom i lozinkom i napredak je opet tu.</p>
     </div>
     <div id="account" hidden>
       <p id="accountInfo"></p>
-      <div class="row"><button type="button" id="exportSave" class="plain">Izvezi (.json)</button><button type="button" id="importSave" class="plain">Uvezi (.json)</button><button type="button" id="logout" class="plain">Odjava</button></div>
+      <div class="row"><button type="button" id="logout" class="plain">Odjava</button></div>
       <p id="accountStatus" role="status"></p>
     </div>
   </div>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Player, wrapAngle } from '../js/physics.js';
-import { Events, eventOf, kindAt, goldAt, frontAt, tierOf, eventPay, SLOT, LEAD, SAFE } from '../js/events.js';
+import { Events, eventOf, kindAt, goldAt, frontAt, tierOf, eventPay, SLOT, LEAD, TORCH_LEAD, SAFE } from '../js/events.js';
 import { nearestRun, contact, surfaceHeight, offPiste } from '../js/world.js';
 import { DT, none, pilot } from './helpers.mjs';
 
@@ -12,12 +12,12 @@ test('the plan is the same for everyone, varied, and every place is good', () =>
   const kinds = {}; let last = '';
   for (let n = 7440000; n < 7440300; n++) {
     const e = eventOf(n), k = kindAt(n); assert.equal(e.kind, k); assert.notEqual(k, last); last = k; kinds[k] = (kinds[k] || 0) + 1; assert.deepEqual(JSON.stringify([e.place, e.from, e.start]), JSON.stringify([eventOf(n).place, eventOf(n).from, eventOf(n).start]));
-    assert.ok(e.end <= n * SLOT + SLOT - 5 && e.start === n * SLOT + LEAD);
+    assert.ok(e.end <= n * SLOT + SLOT - 5 && e.start === n * SLOT + (k === 'torch' ? TORCH_LEAD : LEAD));
     for (const w of [-6, 0, 6]) { const x = e.from.x + w * Math.cos(e.from.yaw), z = e.from.z - w * Math.sin(e.from.yaw); assert.ok(!contact(x, surfaceHeight(x, z) + 0.3, z, 0.4), `${k} ${e.place}: start blocked`); }
     if (k === 'crate') { assert.ok(!contact(e.spot.x, surfaceHeight(e.spot.x, e.spot.z) + 0.3, e.spot.z, 1)); assert.ok(Math.hypot(e.spot.x - e.from.x, e.spot.z - e.from.z) > 250); }
     if (k === 'gold') for (let t = 0; t < 40; t += 2) { const g = goldAt(e, t); assert.ok(offPiste(g.x, g.z) < 1 && !contact(g.x, surfaceHeight(g.x, g.z) + 0.3, g.z, 0.5), `${e.place} ${t}`); }
   }
-  console.log(JSON.stringify(kinds)); assert.equal(Object.keys(kinds).length, 6); assert.ok(kinds.race === 100 && kinds.jam === 40);
+  console.log(JSON.stringify(kinds)); assert.equal(Object.keys(kinds).length, 7); assert.ok(kinds.race === 100 && kinds.torch === 50 && ['jam', 'speed', 'crate', 'gold', 'slide'].every((k) => kinds[k] >= 26 && kinds[k] <= 34));
 });
 test('golden skier can be caught, the avalanche escaped, but not by standing around', () => {
   for (const kind of ['gold', 'slide', 'speed', 'crate']) {

@@ -17,7 +17,7 @@ Pokretanje: dvoklik na `start.bat`. Ne treba ništa instalirati.
 **Lik:** u izborniku klikni "Lik". Na vrhu prve stranice biraš muški ili ženski lik (drugo tijelo i lice, bez brade); frizure poput bob, valovite, dva repa i pletenice mogu nositi oba. Izgled i nadimak se spremaju u pregledniku.
 **Kontrole:** H ih pokaže i sakrije. **Pauza:** Esc. **Igrači i ljestvica:** Tab.
 
-1 / 2 skije ili snowboard, B povratak na stazu, Enter vrh, P postavke vožnje, M zvuk.
+1 / 2 skije ili snowboard, B povratak na stazu, Enter vrh, P postavke vožnje, M zvuk. Z ispaljuje raketu sa sajma.
 Nakon pada Space ubrzava ustajanje.
 
 ## Na mobitelu
@@ -27,7 +27,7 @@ Mobitel treba otvoriti igru preko https linka, npr. s GitHub Pagesa. `start.bat`
 - Gumbi se mijenjaju: Manual u vožnji, Trči pješice, tri graba u zraku. Palac između prva dva drži dvostruki grab.
 - Natpis za žičaru, utrku ili dućan dodirni kad se pojavi. Ostalo je u pauzi.
 - Izbornik, Instaliraj: igra dobiva ikonu i radi i bez interneta (soba "Sam"). Uz internet uvijek povuče najnoviju verziju.
-- iPhone drži napredak instalirane igre odvojeno od Safarija. Prenesi ga preko Račun, Izvezi i Uvezi.
+- iPhone drži napredak instalirane igre odvojeno od Safarija. Prijavi se istim imenom i lozinkom i sve je opet tu.
 - Postavke, Slika: "Najbrža" za slabije mobitele.
 
 ## Multiplayer
@@ -77,6 +77,14 @@ Hrvatski ili engleski: gumbi na prijavi, u glavnom izborniku i u Postavkama. Pro
 - Kamera: Film, Oko tebe (povuci, kotačić ili dva prsta) i Slobodna (WASD, Q / E dolje i gore). Zum i doba dana su klizači.
 - Slikaj sprema sliku, a Snimi video snima od tog trenutka do kraja. Na mobitelu se otvori dijeljenje. Ne radi tijekom utrke ni u kućama.
 
+## Posebne utrke
+Uz obične utrke niz stazu ima i drugih vrsta. Krug na startu i zastavica na karti imaju svoju boju.
+- **Motorne sanjke (ljubičasto):** uspon od dna do vrha ili krug gore jednom, dolje drugom stranom. Sanjke dobiješ na startu, besplatno, samo za utrku.
+- **Helikopter (zlatno):** krug oko planine kroz prstenove, nisko pa visoko. Uz broj prstena piše koliko je iznad ili ispod tebe. Na kraju si opet na startu.
+- **Freeride (zeleno):** linija kroz netaknut snijeg i šumu, daleko od staza. Do starta najbrže heli taxijem.
+- **Skakaonice (plavo):** vrata iza svakog skoka broje se samo ako si u zraku.
+- Medalje, rekordi i ulazak ekipe tipkom G rade kao u običnim utrkama. Sanjke i helikopter nemaju duha.
+
 ## Masovne utrke
 - Šest zlatnih krugova, po jedan na svakoj planini. E pokreće utrku. Ako ima drugih igrača, čeka se 20 s, a oni ulaze s G.
 - Uvijek je 20 vozača: do 8 igrača, ostalo botovi. Staza je duga oko 3,5 km i traje oko 3 minute.
@@ -102,10 +110,60 @@ Pokreću se na kartici "Dvoboji". Ekipa u sobi ima 20 s da uđe tipkom G ili dod
 - **Showdown:** osam vozača i tri runde (radar, trikovi, sprint). Nakon prve ostaje pet, nakon druge tri.
 - Pobjeda te diže u jaču ligu, od Bronce do Legende. X je odustajanje, na mobitelu iz pauze.
 
+## Zabava s ekipom
+- **Grude:** drži lijevi gumb miša ili Q pa pusti. Duže držanje je jači hitac, a zlatna točka znači da je netko na nišanu. Pogodak te gurne i zaprlja ekran, a u punoj brzini te ponekad i sruši. Tko stoji sa strane, vrati ti grudu. Nema ih u utrkama i dvobojima, a u postavkama se mogu isključiti.
+- **Geste:** C ili desni gumb miša otvara krug: mahni, dođi ovamo, smijeh, slavlje, ples i naklon. Bira se mišem, brojkom ili dodirom. Ljudi u blizini odgovore.
+- **Nazdravljanje:** u birtiji, pizzeriji ili pekari naruči piće pa Q. Ako i frend do tebe digne čašu, kucnete se i oboje 3 minute zarađujete više od trikova (5 % po frendu, najviše 15 %). Sam nazdravljaš s gostima za malo stamine.
+- **Lovice:** pokreću se iz kruga s gestama ili na kartici "Dvoboji". Traju 2,5 min, igra ih do 8 igrača, a do pet mjesta popune botovi. Tko je ulovljen, lovi dalje, a pobjeđuje tko je najkraće lovio. Polje između dvije svjetleće crte klizi niz stazu; izvan njega vrijeme teče kao da loviš.
+
+## Vlastita koliba
+
+Na svakoj planini stoji jedna koliba (zelena kućica na karti i radaru). Dok nije ničija, na njoj piše NA PRODAJU.
+
+- **Kupnja:** 3000 €, na planini koju izabereš. Seljenje na drugu planinu stoji 800 €, a sve što imaš ide s tobom.
+- **Veličine:** velika koliba (6000 €) dobije kat, terasu s vrućom kadom i kućni šank. Planinska kuća (12 000 €) dobije kutak za igru, saunu i garažu sa sanjkama koje voziš bez najma.
+- **Uređenje:** E za stolom kraj vrata. Biraš pročelje, lampice, zidove, pod, zavjese, namještaj i glazbu. Kupljeno ostaje tvoje i kad ga zamijeniš.
+- **Trofeji:** 12 pehara u bronci, srebru i zlatu i medalje sa staza, sve iz stvarnih rezultata. Uz krevet vise tvoje skije i daska.
+- **Krevet** puni zdravlje i staminu, **sauna** staminu i trijezni.
+- **Start:** igra počinje ispred kolibe (isključuje se pod Veličina), a u pauzi je gumb "U kolibu".
+- **Ekipa:** na istoj planini kolibu može imati više igrača. Na vratima biraš čiju posjećuješ. Unutra radi i nazdravljanje. Koliba se vidi dok je vlasnik u sobi.
+
+## Tajne na karti
+
+Na svakoj od šest planina čeka osam tajni, a uz njih i yeti: ukupno 49. Popis i naputke imaš u Izazovima, kartica Tajne.
+
+- **Zlatna zvona** (šest po planini): zvone sve glasnije što si bliže. Jedno visi u zraku iznad legendarnog skoka.
+- **Špilje** (jedna po planini, izvan staza): ledena dvorana, švercerska špilja, kristalna špilja, stari rudnik, mamutova špilja i yetijev brlog. Uđe se tipkom E, a škrinja daje novac i kartu zvona te planine.
+- **Legendarni skokovi** (jedan po planini): dugačak zalet i velika prepreka ispod. Računa se kad doskočiš dovoljno daleko.
+- **Yeti**: svakih deset minuta šeta drugom šumom, za sve igrače istom. Do njega vode golemi otisci. Od skijaša bježi, a onome tko priđe pješice postane prijatelj. Grudu vraća, i to veliku.
+- **Nagrade**: oprema koje nema u trgovini.
+
+Tajne se spremaju uz profil. Ekipa u chatu vidi što je tko našao.
+
+## Zimska noć
+
+- **Božićni sajam** u svakoj od šest dolina: šest štandova, veliki bor, vatra i Djed Mraz. Na štandovima (E) kupiš hranu i piće, rakete i kuglicu koju objesiš na bor. Djed Mraz jednom dnevno daje 100 € i 3 rakete, a prvi put i svoju kapu.
+- **Vatromet** svaku ponoć u igri (svakih 24 minute) iznad svakog sela, svima isti u istom trenutku. U pravu ponoć na Novu godinu traje dulje i ima odbrojavanje.
+- **Vlastite rakete**: tipka Z ili gumb Raketa. Vide ih svi u sobi.
+- **Spust s bakljama**: jednom u noći, malo prije ponoći, svaki put na drugoj planini. G vodi na start. Kolona od 14 skijaša vozi do sajma, a plaća se prema tome koliki si dio spusta ostao u koloni.
+- **Badnjaci**: vatra na svakom sajmu i na startu svakog spusta. Skini skije i stani uz nju: vraća staminu i zdravlje, s društvom daje i XP. E dodaje badnjak pa vatra bukne svima.
+
+## Vlastiti snowpark
+
+Blizu svake kolibe je utabana staza od 200 m s vratima parka (roza oznaka na karti). Park otvara vlasnik kolibe za 1500 €, s malom skakaonicom, boxom i railom u cijeni.
+
+- **Slaganje:** E u krugu kraj vrata. Element povučeš po planu mišem ili prstom, a gumbi i strelice ga miču po metar i zakreću. U park stane 14 elemenata.
+- **Elementi:** 13 vrsta, od debla i boxa do Big Aira (200 do 4000 €). Spremljeni elementi čekaju u spremištu i vraćaju se besplatno.
+- **Izgled:** šest boja, reflektori za noć, zastave, klupe i roštilj.
+- **Rekord parka:** od vrata do kraja bez pada zbrajaju se bodovi trikova. Park pamti pet najboljih, i tuđe vožnje.
+- **Natrag na vrh:** E u krugu na kraju parka.
+- **Ekipa:** svi u sobi vide i voze isti park. Kad ih na planini ima više, na vratima se bira čiji stoji. Park se vidi dok je vlasnik u sobi i seli se s kolibom.
+
 ## Račun, novac i oprema
 - **Računi na svim uređajima:** jednom postavi Google tablicu prema `google/UPUTE.md` i upiši link u `js/sheetlink.js`. Dok linka nema, vrijedi sljedeći redak.
-- Račun (ime i lozinka) postoji samo u pregledniku na tom računalu. "Izvezi" i "Uvezi" u izborniku prenose napredak drugamo. Lozinka se ne može vratiti, a datoteke se ne šifriraju.
+- Račun bez tablice (ime i lozinka) postoji samo u pregledniku na tom računalu. Lozinka se ne može vratiti.
 - Bodovi od trikova i utrke donose novac i XP. Bolja oprema traži višu razinu.
+- Dućani su u svakoj dolini, na vrhu Kronplatza i uz staze na svakoj planini, ukupno 15.
 - E ispred dućana, kolibe ili ambulante ulazi unutra (vidi Interijeri). I otvara inventar.
 - Početna oprema nema bonusa i vozi točno prema `js/config.js`. Kupljena je u nečemu bolja, a u nečemu slabija. Zbroj po svojstvu ide do 15 %.
 - Rijetkosti: Obično, Rijetko, Epsko, Elitno. Klik na karticu proba komad, drugi gumb ga kupuje ili oblači. Tri kompleta spremaju cijelu opremu.
@@ -129,7 +187,15 @@ Pokreću se na kartici "Dvoboji". Ekipa u sobi ima 20 s da uđe tipkom G ili dod
 - Karta, Najbliža hitna: strelice te odvedu do najbliže.
 - Stigne poziv, strelice vode do unesrećenog. Stani kraj njega, E ga ukrca. Vozi ga na označenu HITNU ili AMBULANTU i E ga preda.
 - Plaća ovisi o putu, stanju pacijenta i nizu spašenih. Udarci i čekanje pogoršavaju stanje.
+- Strelice poznaju vozilo: sanjke vode stazama i cestom, u oba smjera, helikopter ravno. Žičare predlažu samo kad si na skijama.
 - X završava smjenu kad god želiš, na mobitelu iz pauze.
+
+## Misije
+Ljudi sa zlatnim uskličnikom (na karti i radaru zlatni !) imaju posla za tebe. Stani kraj njih, E, pa "Može, idemo". X prekida posao, na mobitelu iz pauze.
+- **Dostava rakije:** šest boca do druge birtije, na vrijeme. Pad razbije dvije, tvrd doskok ili jak udarac jednu. Što više cijelih boca, to veća plaća. Zakašnjela dostava plaća pola. Vozila, taxi i prečaci se ne računaju.
+- **Pijani turist:** nađi ga na stazi i dovedi do birtije u dolini. Vijuga, pada i skreće krivo, zato vozi polako, čekaj ga i dozivaj s E. Ako si 30 s dalje od 120 m, izgubio si ga.
+- **Lokalni rival:** svaka od šest planina ima svoga. Čeka kraj starta svoje utrke i svaki put je brži. Treća pobjeda donosi komad opreme koji se ne može kupiti. Stanje piše na stranici Izazovi.
+- **S ekipom:** igrači do 900 m dobiju poziv, G ih uključi. Svaki pomoćnik blizu cilja diže plaću za 20 % (najviše troje), a i sam dobije 90 €. Turista mogu dozivati svi.
 
 ## Hrana, piće i alkohol
 - Svaka planina ima svoj jelovnik. Alkohol digne raspoloženje i neka svojstva, ali ljulja kameru i kvari skretanje: više pića, jače ljuljanje.
@@ -174,17 +240,23 @@ Dvije gondole (selo, sredina, vrh) i pet sjedežnica, većinom sa sredine staza.
 - `js/menus.js`: postavke, kontrole, popis igrača, stranice izbornika i pauze
 - `js/labels.js`: nadimci iznad igrača i oblačići NPC-ova
 - `js/net.js`: soba, veza, slanje i ublažavanje kašnjenja; `js/friends.js`: drugi igrači; `js/chat.js`: chat
+- `js/fun.js`: grude, geste i nazdravljanje; `js/snowball.js`: let grude; `js/gesture.js`: pokreti; `js/tag.js`: lovice; `js/funview.js`: kako to izgleda
 - `vendor/trystero.js`: Trystero 0.27.0 (MIT), spakiran u jednu datoteku
-- `js/tricks.js`: grabovi, ravnoteža i combo; `js/races.js`: utrke; `js/records.js`: rekordi
+- `js/tricks.js`: grabovi, ravnoteža i combo; `js/races.js`: utrke; `js/special.js`: sanjke, helikopter, freeride i skakaonice; `js/records.js`: rekordi
 - `js/career.js`: izazovi, sponzori i sezona; `js/careerpage.js`: njihova stranica; `js/duel.js`: Tricks Battle i Showdown
 - `js/mass.js`: trase i pravila masovnih utrka; `js/bots.js`: botovi i guranje; `js/events.js`: raspored i pravila događaja; `js/eventview.js`: njihov izgled
 - `js/snow.js`: vrste snijega i kako voze (SkiSurfacePhysics), vjetar, zatrpavanje; `js/trails.js`: brazde i krateri (SkiTrailDeformation); `js/spray.js`: sprej, grudice, sluff (SnowSprayVFX); `js/snowsound.js`: zvuk (SkiSnowAudio); `js/drifts.js`: nakupine
+- `js/homes.js`: parcele i čija je koliba; `js/homesave.js`: cijene i uređenje; `js/homeview.js`: izvana; `js/homeroom.js`: namještaj; `js/homepanel.js`: prozori; `js/trophies.js`: trofeji
+- `js/parksave.js`: elementi, cijene i slaganje snowparka; `js/parks.js`: koji park stoji i vožnja kroz njega; `js/parkview.js`: crtanje; `js/parkpanel.js`: prozor. Mjesta su `STRIPS` u `js/world.js`
+- `js/wintersave.js`: rakete i dar u profilu; `js/winter.js`: sajmovi, vatre, vatromet i pravila zimske noći; `js/winterfolk.js`: prodavači, gosti i kolona s bakljama; `js/winterview.js`: kako sve to izgleda.
+- `js/secretsave.js`: što je nađeno, nagrade; `js/secrets.js`: mjesta i pravila tajni; `js/secretview.js`: zvona, ulazi, prepreke i otisci; `js/caves.js`: raspored špilja; `js/cavedraw.js`: špilje iznutra; `js/rockwork.js`: kamen, led, kristali; `js/yeti.js`: yeti
 - `js/rooms.js`: raspored soba; `js/interior.js`: njihov izgled; `js/relay.js`: posrednik; `js/lang.js`, `js/english.js`: jezik
 - `js/economy.js`: katalog, cijene, razine i hrana; `js/body.js`: zdravlje i stamina; `js/account.js`, `js/login.js`: računi; `js/panel.js`: dućan i inventar; `js/stops.js`: krugovi pred vratima
 - `js/sky.js`: sat, vrijeme i boje neba; `js/atmosphere.js`: svjetla, zvijezde, lampe, snijeg; `js/radar.js`; `js/radio.js`
 - `js/touch.js`: joystick i gumbi na ekranu; `js/install.js`, `sw.js`, `manifest.webmanifest`, `icons/`: instalacija i rad bez interneta (`tools/icons.mjs` crta ikone)
 - `js/craft.js`: vožnja sanjki, let, slijetanje i mjesta najma; `js/vehicles.js`: najam, taxi i suvozači; `js/garage.js`: crtanje vozila
 - `js/rescue.js`, `js/rescueview.js`, `js/firstaid.js`: ski pomoć, kućice i hitne; `js/drink.js`: učinak alkohola
+- `js/missions.js`, `js/missionview.js`, `js/missionsave.js`: misije, njihov izgled i što se od njih sprema
 - `js/crew.js`: rekordi ekipe iz tablice; `js/ghost.js`: snimka vožnje i duh; `js/replay.js`, `js/replaymath.js`: zadnjih 20 sekundi; `js/studio.js`: kamere, slike i video
 - `js/cloud.js`, `js/sheetlink.js`, `google/skripta.gs`: računi u Google tablici
 - `js/physics.js`: vožnja, skok, doskok, sudari

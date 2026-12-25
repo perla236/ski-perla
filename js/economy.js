@@ -116,6 +116,12 @@ export const FOOD = Object.fromEntries([
   dish('kasnudln', 'Kasnudln s metvicom', 12, 40, 50, null, { cure: 8 }),
   dish('frigga', 'Frigga sa špekom', 13, 55, 40, null, { cure: 10 }),
   dish('grostl', 'Tiroler Gröstl', 14, 55, 45, null, { cure: 8 }),
+  // From the Christmas market
+  dish('fritule', 'Fritule', 5, 15, 25, { name: 'Šećer', time: 90, stats: { speed: 4 }, text: 'brzina +4 %, 1,5 min' }),
+  dish('medenjak', 'Medenjak', 4, 10, 30, null),
+  dish('kobasica', 'Kobasica u pecivu', 7, 35, 20, null),
+  dish('kesteni', 'Pečeni kesteni', 5, 15, 35, null),
+  dish('punc', 'Dječji punč', 4, 15, 30, null, { cure: 5 }),
   // With alcohol
   dish('zirben', 'Rakija od limbe', 4, 5, 10, brave(25, 90), { alc: 25 }),
   dish('pivo', 'Pivo', 5, 5, 15, null, { alc: 13 }),
@@ -130,6 +136,7 @@ export const FOOD = Object.fromEntries([
 ].map((d) => [d.id, d]));
 const PUB = ['caj', 'kava', 'kakao', 'mlijeko', 'energija'], KRON = ['knedle', 'schlutz', 'smarn', 'burger', 'strudla', ...PUB, 'pivo', 'vino', 'hugo', 'bombardino'];
 export const MENUS = {
+  'BOŽIĆNI SAJAM': ['fritule', 'medenjak', 'kobasica', 'kesteni', 'punc', 'kakao', 'vino', 'kuhana'],
   hut: KRON, kronplatz: KRON,
   jahorina: ['cevapi', 'corba', 'grah', 'ustipci', 'caj', 'bkava', 'kakao', 'mlijeko', 'energija', 'pivo', 'vino', 'kuhana', 'sljivovica'],
   krvavec: ['gulas', 'jota', 'ricet', 'strukli', 'strudla', ...PUB, 'pivo', 'vino', 'borovnicevec', 'medica'],

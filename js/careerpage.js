@@ -1,14 +1,20 @@
 // The page with challenges, sponsors, the season and the two match formats. Shown in the main menu and in the pause.
 import { METRICS, PAY, DEAL_DAYS, TIER, TIERS, BOOST, amount, dailyOf, dealsFor, progressText, seasonOf, sponsorById, tierPrize, timeLeft } from './career.js';
 import { byId } from './catalog.js';
+import { areaById } from './world.js';
 import { gearPicture } from './pictures.js';
 import { levelOf } from './economy.js';
 import { LEAGUES, MODES } from './duel.js';
+import { TAG, LENGTH } from './tag.js';
 import { nice } from './hud.js';
+import { NAMES, rivals } from './missions.js';
+import { STEPS } from './missionsave.js';
 import { clockText } from './races.js';
+import { AREAS, BELLS, FULL, NEEDS, PRIZES, count, jumped, tally } from './secretsave.js';
+import { JUMPS, SLOT, bells, caves, hintOf, jumps } from './secrets.js';
 
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-const TABS = { goals: 'Izazovi', best: 'Rekordi', deals: 'Sponzori', season: 'Sezona', duels: 'Dvoboji' };
+const TABS = { goals: 'Izazovi', best: 'Rekordi', deals: 'Sponzori', season: 'Sezona', duels: 'Dvoboji', secrets: 'Tajne' };
 const ABOUT = { battle: 'Tri runde trikova. Zbroj najboljih comba odlučuje, a runda može tražiti grab, rotaciju ili flip.', showdown: 'Osam vozača, tri runde: radar, trikovi i sprint. Nakon prve ostaje pet, nakon druge tri.' };
 /** "još 5 h 12 min" */
 const wait = (s) => (s >= 172800 ? `još ${Math.floor(s / 86400)} dana` : s >= 3600 ? `još ${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `još ${Math.max(1, Math.ceil(s / 60))} min`);
@@ -38,7 +44,26 @@ export class CareerPage {
   goals() {
     const { career } = this, { day, week } = career.data, left = timeLeft(career.clock());
     return [this.head('Danas', wait(left.day)), ...career.dayGoals.map((g, i) => this.goal(g, day.v[i], day.paid[i], PAY.day)), el('p', day.all ? 'Sva tri su gotova, bonus je isplaćen.' : `Sva tri: još +${PAY.all.money} €`),
-      this.head('Ovaj tjedan', wait(left.week)), ...career.weekGoals.map((g, i) => this.goal(g, week.v[i], week.paid[i], PAY.week))];
+      this.head('Ovaj tjedan', wait(left.week)), ...career.weekGoals.map((g, i) => this.goal(g, week.v[i], week.paid[i], PAY.week)), ...this.rivals()];
+  }
+  /** Who is still to be beaten, and what each of them loses. */
+  rivals() {
+    const m = this.profile.missions, list = el('div', '', 'goals'); for (const g of rivals) { const n = m.rivals[g.area], row = el('div', '', n >= STEPS ? 'goal done' : 'goal'), i = el('i'), u = el('u'); u.style.width = (n / STEPS) * 100 + '%'; i.append(u); row.append(el('b', `${g.name} · ${areaById[g.area].name}`), el('span', n >= STEPS ? 'pobijeđen' : `${n} / ${STEPS}`), i, el('small', byId[g.item].name)); list.append(row); }
+    return [this.head('Lokalni rivali', `${rivals.filter((g) => m.rivals[g.area] >= STEPS).length} / ${rivals.length}`), ...list.children, el('p', `Ljudi sa zlatnim uskličnikom imaju posla za tebe. Dosad: ${NAMES.rakija} ${m.rakija}, ${NAMES.turist} ${m.turist}.`)];
+  }
+  /** What is found on every mountain, and where to look for the rest. */
+  secrets() {
+    const { hunt: secrets } = this, d = this.profile.secrets, all = tally(d), h = secrets.haunt, out = [this.head('Tajne planina', `${all.found} / ${all.all}`), el('p', 'Zlatna zvona čuješ kad si blizu, sve glasnije. Špilje su izvan staza, a u svakoj je škrinja s kartom zvona te planine. Legendarni skokovi imaju dugačak zalet i veliku prepreku ispod.')];
+    const line = (name, state, hint, part) => { const row = el('div', '', part >= 1 ? 'goal done' : 'goal'), i = el('i'), u = el('u'); u.style.width = Math.min(1, part) * 100 + '%'; i.append(u); row.append(el('b', name), el('span', state), i); if (hint) row.append(el('small', hint)); return row; };
+    AREAS.forEach((id, a) => {
+      const box = el('section', '', 'deal'), n = count(d.bells[a]), next = bells.find((b) => b.a === a && !(d.bells[a] >> b.i & 1)), cave = d.caves >> a & 1, open = d.chests >> a & 1, far = d.jumps[a], done = jumped(d, a);
+      box.append(this.head(areaById[id].name, `${n + (open ? 1 : 0) + (done ? 1 : 0)} / ${BELLS + 2}`), line('Zlatna zvona', `${n} / ${BELLS}`, d.bells[a] === FULL ? '' : next.air ? 'zadnje visi u zraku, iznad legendarnog skoka' : hintOf(next), n / BELLS),
+        line('Špilja', open ? 'škrinja otvorena' : cave ? 'škrinja te čeka' : 'nije pronađena', cave ? caves[a].name : hintOf(caves[a]), open ? 1 : cave ? 0.5 : 0), line('Legendarni skok', done ? `rekord ${far} m` : far ? `${far} / ${NEEDS[a]} m` : `treba ${NEEDS[a]} m`, `${JUMPS[a]} · ${hintOf(jumps[a])}`, far / NEEDS[a])); out.push(box);
+    });
+    const yeti = el('section', '', 'deal'); yeti.append(this.head('Yeti', ['samo priča', 'viđen', 'prijatelj'][d.yeti]), el('p', d.yeti === 2 ? 'Navrati u njegov brlog, uvijek je dobre volje.' : 'Plah je. Slijedi goleme otiske, skini opremu i priđi mu hodajući, bez trčanja.'));
+    if (h) yeti.append(el('small', h.out && !secrets.fled ? `Sad je ovdje: ${areaById[h.area].name}, ${hintOf(h)}` : `Preselio se. Novi tragovi za ${Math.max(1, Math.ceil((SLOT - h.t) / 60))} min.`)); out.push(yeti, this.head('Nagrade'));
+    for (const [name, test, items] of PRIZES) { const box = el('section', '', 'deal'); box.append(this.prize(items[0]), this.head(name[0].toUpperCase() + name.slice(1), test(all) ? 'osvojeno' : ''), el('small', items.map((i) => byId[i].name).join(' · '))); out.push(box); }
+    return out;
   }
   deals() {
     const { career } = this, { deals, trust } = career.data, level = levelOf(this.profile.xp), most = dealsFor(level), out = [this.head('Tvoji ugovori', `${deals.length} / ${most}`)];
@@ -85,6 +110,7 @@ export class CareerPage {
   duels() {
     const c = this.career.data, out = [this.head('Liga: ' + LEAGUES[this.league()], `pobjede: ${c.wins} / ${c.duels}`)];
     for (const mode of ['battle', 'showdown']) { const box = el('section', '', 'deal duel'); box.append(this.head(MODES[mode].name), el('p', ABOUT[mode]), this.button('Kreni', () => this.start(mode), 'go')); out.push(box); }
-    out.push(el('p', 'Pobjeda te diže u jaču ligu s boljim botovima i većom nagradom. Ekipa u sobi dobije poziv i ulazi tipkom G ili dodirom.')); return out;
+    const box = el('section', '', 'deal duel'); box.append(this.head(TAG.name, `najmanje lova: ${c.tagWins || 0} / ${c.tags || 0}`), el('p', `Jedan lovi, koga dotakne taj lovi dalje. Tko nakon ${LENGTH} s najkraće lovi, pobjeđuje. Polje klizi niz stazu, pa se drži između crta.`), this.button('Kreni', () => this.start('tag'), 'go')); out.push(box);
+    out.push(el('p', 'Pobjeda u dvoboju te diže u jaču ligu s boljim botovima i većom nagradom. Ekipa u sobi dobije poziv i ulazi tipkom G ili dodirom.')); return out;
   }
 }

@@ -1,6 +1,10 @@
 import './lang.js'; // first: boards are drawn while the rest loads
 import * as THREE from '../vendor/three.module.js';
-import { clamp, areas, zoneAt, getTerrainHeight, surfaceNormal, contact, featureAt, areaAt, WORLD } from './world.js';
+import { clamp, areas, zoneAt, getTerrainHeight, surfaceNormal, contact, featureAt, areaAt, stripAt, WORLD } from './world.js';
+import { Missions, RivalShow, givers } from './missions.js';
+import { STEPS } from './missionsave.js';
+import { MissionView } from './missionview.js';
+import { prepare } from './route.js';
 import { canBoard, clock, onSeat, liftWord } from './lifts.js';
 import { buildPlaces } from './buildings.js';
 import { PHYS, TUNE, loadTune } from './config.js';
@@ -14,12 +18,16 @@ import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Hud, nice } from './hud.js';
 import { Tricks, trickName, GRABS } from './tricks.js';
+import { KIND } from './special.js';
 import { Race, RaceView, neonGate, courses, courseById, gridSpot, medal, clockText, PENALTY } from './races.js';
 import { MassRace, massCourses, massPay, playerSpot, Tracker, FIELD, PLAYERS, GEAR } from './mass.js';
 import { BotPack, equip, clash } from './bots.js';
 import { Events } from './events.js';
 import { EventView } from './eventview.js';
 import { Duels, LEAGUES, MODES } from './duel.js';
+import { Tag, TAG } from './tag.js';
+import { Fun } from './fun.js';
+import { FunView, Wheel, showAim, splash } from './funview.js';
 import { Career } from './career.js';
 import { CareerPage } from './careerpage.js';
 import { Records } from './records.js';
@@ -51,10 +59,23 @@ import { keepShadows, skipHidden, join } from './fast.js';
 import { lean } from './sculpt.js';
 import { hourText, secondsTo, weatherText, WEATHER } from './sky.js';
 import { Radar } from './radar.js';
-import { Guide, BigMap } from './map.js';
+import { Guide, BigMap, places as marked } from './map.js';
 import { KINDS, refund, above } from './craft.js';
 import { Vehicles } from './vehicles.js';
 import { helpAt } from './firstaid.js';
+import { Homes, plotAt, plotOf } from './homes.js';
+import { HomeView } from './homeview.js';
+import { HomeDoor } from './homepanel.js';
+import { buyHome, moveHome } from './homesave.js';
+import { ParkRun, Parks, endNear, stripNear, stripOf } from './parks.js';
+import { ParkView } from './parkview.js';
+import { Secrets, caveAt } from './secrets.js';
+import { Winter } from './winter.js';
+import { WinterFolk } from './winterfolk.js';
+import { WinterView } from './winterview.js';
+import { SecretView } from './secretview.js';
+import { THEMES } from './caves.js';
+import { medalsOf, shelf, CUPS } from './trophies.js';
 import { Rescue, HELI_LEVEL, hearRescue } from './rescue.js';
 import { RescueView } from './rescueview.js';
 import { Legs, promille, stageOf, swayOf } from './drink.js';
@@ -131,24 +152,29 @@ const QUIET = { speed: 0, mode: 'walk', yawRate: 0, skid: 0 };
 const at = new THREE.Vector3(), still = new THREE.Vector3();
 const gravity = () => PHYS.gravity * TUNE.gravity;
 
-const look = (dx, dy) => chase.mouse(dx * settings.mouse, dy * settings.mouse);
-const input = new Input(canvas, { onMouse: look, onKey });
+const look = (dx, dy) => wheel.open ? wheel.move(dx, dy) : chase.mouse(dx * settings.mouse, dy * settings.mouse);
+const input = new Input(canvas, { onMouse: look, onKey, onClick(button) { if (wheel.open) { if (button === 0) wheel.click(); else wheel.show(false); return true; } if (button === 2) { onKey('KeyC'); return true; } return false; } });
 function onKey(code) {
     if (code === 'Tab') showBoard($('board').hidden);
     else if (code === 'Escape') pause(true);
     else if (code === 'KeyH') $('keys').hidden = !$('keys').hidden;
     else if (code === 'KeyG') joinRace();
-    else if (code === 'KeyX') { if (rescue.duty) rescue.end(); else if (race) quitRace('Utrka prekinuta.'); else if (duels.on) duels.leave('odustao si'); else events.leave(); }
+    else if (code === 'KeyX') { if (rescue.duty) rescue.end(); else if (missions.job) missions.quit(); else if (race) quitRace('Utrka prekinuta.'); else if (match.on) match.leave('odustao si'); else events.leave(); }
+    else if (code === 'KeyC') { if (!player.airborne && !vehicles.craft && !ragdoll) wheel.show(!wheel.open); }
+    else if (code === 'KeyQ') { if (player.inside) fun.raise(); }
     else if (code === 'KeyL') openCareer();
     else if (code === 'KeyU') openStudio();
     else if (race && !race.started && !race.done && code !== 'KeyT' && code !== 'KeyM') return; // on the start line
     else if (code === 'Enter') toTop();
-    else if ((events.holding || duels.holding) && code !== 'KeyT' && code !== 'KeyM') return;
-    else if (duels.on && ['KeyE', 'KeyF', 'KeyI', 'KeyV', 'KeyJ'].includes(code)) hud.message('NE TIJEKOM DVOBOJA', 'X je izlaz iz njega', 'warn');
+    else if ((events.holding || match.holding) && code !== 'KeyT' && code !== 'KeyM') return;
+    else if (match.on && ['KeyE', 'KeyF', 'KeyI', 'KeyV', 'KeyJ'].includes(code)) hud.message(tag.on ? 'NE TIJEKOM LOVICA' : 'NE TIJEKOM DVOBOJA', 'X je izlaz iz njega', 'warn');
     else if (code === 'KeyB') backOnTrack();
     else if (code === 'KeyF') { if (pack && !race.done) hud.message('NE U OVOJ UTRCI', 'opremu mijenjaju vrata', 'warn'); else toggleGear(); }
+    else if (code === 'KeyE' && secrets.hint) secrets.greet();
+    else if (code === 'KeyE' && winter.hint && winter.act()) { /* booth, Santa or a log on the fire */ }
+    else if (code === 'KeyZ') { if (race || match.on) hud.message('RAKETA', 'nakon utrke', 'warn'); else winter.launch(); }
     else if (code === 'KeyE' && ride?.lift.drag && player.riding) letGo();
-    else if (code === 'KeyE') { const o = rescue.offer() || vehicles.offer(); if (o) o.go(); else if (helpHere()) showRent(true); else if (vehicles.stand) showRent(true); else if (!vehicles.craft && !startHere() && !goIn()) boardLift(); }
+    else if (code === 'KeyE') { const o = rescue.offer() || vehicles.offer() || workHere(); if (o) o.go(); else if (helpHere()) showRent(true); else if (vehicles.stand) showRent(true); else if (!vehicles.craft && !startHere() && !goIn() && !boardLift()) missions.call(); }
     else if (code === 'KeyI') openBag();
     else if (code === 'KeyK') bigMap.show(true);
     else if (code === 'KeyV') { if (vehicles.driving && !race) vehicles.extend(); else if (race) hud.message('NE TIJEKOM UTRKE', 'taxi te čeka poslije', 'warn'); else { const no = vehicles.noTaxi(); if (no) hud.message('HELI TAXI', no, 'warn'); else bigMap.show(true); } }
@@ -204,9 +230,9 @@ function toTop(home) {
 const friends = new Friends(scene, effects);
 const me = () => ({ nick: profile.nick, level: levelOf(profile.xp), style: player.style, look: wear(profile, player.style) });
 const net = new Net({
-  join(p) { friends.add(p); net.tell(career.mine, p); vehicles.tell(p); rescue.tell(p); chat.add('', `${p.nick} je u igri`); net.tell({ k: 'best', best: records.mine }, p); },
-  event: hearEvent, bots(p, m, now) { pack?.hear(p.id, net.id, m, now); },
-  leave(p) { friends.remove(p); racers.delete(p.id); chasers.delete(p.id); duels.gone(p.id); chat.add('', `${p.nick} je izašao/la`); },
+  join(p) { friends.add(p); net.tell(career.mine, p); vehicles.tell(p); rescue.tell(p); homes.tell(p); parks.tell(p); chat.add('', `${p.nick} je u igri`); net.tell({ k: 'best', best: records.mine }, p); },
+  event: hearEvent, bots(p, m, now) { if (tag.on) tag.hearBots(p, m, now); pack?.hear(p.id, net.id, m, now); },
+  leave(p) { friends.remove(p); racers.delete(p.id); chasers.delete(p.id); duels.gone(p.id); tag.gone(p.id); missions.gone(p.id); homes.gone(p.id); chat.add('', `${p.nick} je izašao/la`); },
   change(p) { friends.change(p); },
   chat(p, text) { chat.add(p.nick, text); friends.all.get(p.id)?.say(text); },
   status(text, kind) {
@@ -260,14 +286,14 @@ function toggleGear() {
 function boardLift() {
   if (ragdoll || ride || player.speed > 6 || !(player.mode === 'ground' || player.mode === 'walk')) return;
   const found = canBoard(player.pos.x, player.pos.z);
-  if (!found) return;
+  if (!found) return false;
   const { lift, down } = found, from = down ? lift.back.load : lift.load;
-  if (lift.drag && player.onFoot) { hud.message('PRVO OBUJ OPREMU', 'vučnica te vuče po snijegu', 'warn'); return; }
+  if (lift.drag && player.onFoot) { hud.message('PRVO OBUJ OPREMU', 'vučnica te vuče po snijegu', 'warn'); return true; }
   quitRace();
   ride = { lift, down, arrival: lift.nextArrival(clock.now() + 0.3, down), side: 0 };
   player.placeAt(from.x, from.z);
   player.mode = 'lift'; player.riding = false; player.yaw = lift.yaw + (down ? Math.PI : 0); player.up.set(0, 1, 0);
-  at.copy(player.pos); chase.settle();
+  at.copy(player.pos); chase.settle(); return true;
 }
 /** Off a drag lift half way up: a step aside, out of the way of whoever comes next. */
 function letGo() {
@@ -307,18 +333,26 @@ function updateHints(dt) {
   const stop = !busy() && stopAt(player.pos.x, player.pos.z);
   if (panel.open || renting) { hud.prompt(''); return; }
   const spot = player.inside ? spotText(player.inside) : ''; // what is right here goes before an invitation
-  if (player.inside && (spot || !((invite || duels.invite) && !race))) { hud.prompt(spot); return; }
-  const craft = vehicles.craft, offer = !race && (rescue.offer() || vehicles.offer()), r = vehicles.rental;
+  if (player.inside && fun.hint && (!spot || fun.eager)) { hud.prompt(fun.hint); return; }
+  if (player.inside && (spot || !((invite || match.invite || fun.hint) && !race))) { hud.prompt(spot); return; }
+  const craft = vehicles.craft, offer = !race && (rescue.offer() || vehicles.offer() || workHere()), r = vehicles.rental;
   if (vehicles.driving && r?.left < 30 && r.left > 0 && !r.duty && profile.money >= KINDS[r.kind].price) hud.prompt(`V: produži za ${KINDS[r.kind].price} €`);
-  else if (duels.on) hud.prompt('');
-  else if (duels.hint && !race) hud.prompt(duels.hint);
-  else if (again && !invite && !race && !ragdoll && !ride) hud.prompt(`G: još jednom ${MODES[again.mode].name}`);
+  else if (match.on) hud.prompt('');
+  else if (match.hint && !race) hud.prompt(match.hint);
+  else if (missions.hint && !race) hud.prompt(missions.hint);
+  else if (again && !invite && !race && !ragdoll && !ride) hud.prompt(`G: još jednom ${(MODES[again.mode] || TAG).name}`);
+  else if (secrets.hint) hud.prompt(secrets.hint);
+  else if (winter.hint) hud.prompt(winter.hint);
   else if (offer) hud.prompt('E: ' + offer.text + (craft?.kind === 'heli' && vehicles.driving && !touch.on ? ' · Space: gore' : ''));
   else if (craft) hud.prompt('');
   else if (helpHere()) hud.prompt('E: ski pomoć, posao i krpanje');
   else if (vehicles.stand) hud.prompt('E: najam vozila');
+  else if (!busy() && plotAt(player.pos.x, player.pos.z)) hud.prompt(profile.home?.area === plotAt(player.pos.x, player.pos.z).area ? 'E: tvoja koliba' : profile.home || homes.on(plotAt(player.pos.x, player.pos.z)).length ? 'E: koliba' : 'E: koliba na prodaju');
+  else if (!busy() && stripNear(player.pos.x, player.pos.z)) { const q = stripNear(player.pos.x, player.pos.z); hud.prompt(profile.home?.area === q.area ? (profile.home.park ? 'E: slaži svoj park' : 'E: otvori svoj park') : 'E: snowpark'); }
+  else if (!busy() && endNear(player.pos.x, player.pos.z)) hud.prompt('E: natrag na vrh parka');
+  else if (!busy() && caveAt(player.pos.x, player.pos.z)) hud.prompt('E: uđi u špilju');
   else if (stop) hud.prompt(stop.kind === 'clinic' ? `E: ${stop.name}, krpanje i posao` : `E: ${stop.name}`);
-  else hud.prompt(invite && !race ? `G: utrka ${invite.course.name} (${invite.nick}), za ${Math.max(0, Math.ceil(invite.at - clock.now()))} s` : course ? courseText(course) : ride ? (player.riding ? (ride.lift.drag ? `E: pusti ${liftWord(ride.lift)}` : '') : ride.lift.drag ? `${liftWord(ride.lift, 1)} dolazi…` : 'Sjedalica dolazi…') : near ? `E: ${liftWord(near.lift)} ${near.lift.name}` : race || ragdoll ? '' : events.hint);
+  else hud.prompt(invite && !race ? `G: utrka ${invite.course.name} (${invite.nick}), za ${Math.max(0, Math.ceil(invite.at - clock.now()))} s` : course ? courseText(course) : ride ? (player.riding ? (ride.lift.drag ? `E: pusti ${liftWord(ride.lift)}` : '') : ride.lift.drag ? `${liftWord(ride.lift, 1)} dolazi…` : 'Sjedalica dolazi…') : near ? `E: ${liftWord(near.lift)} ${near.lift.name}` : race || ragdoll ? '' : missions.canCall ? 'E: dozovi turista' : events.hint);
   // A zone has to last a moment before it is announced, so edges do not flicker.
   const z = ride || (craft && above(player) > 25) ? null : zoneAt(player.pos.x, player.pos.z);
   if (z !== nextZone) { nextZone = z; zoneTime = 0; } else zoneTime += dt;
@@ -335,20 +369,20 @@ function handleEvents(landed) {
   for (const e of player.events.splice(0)) {
     if (settings.buzz && touch.on && e.type !== 'pop') buzz(e.type === 'crash' ? 90 : e.impact > 4 ? 18 : 0);
     if (e.type === 'pop') { sound.hit(0.25, 300); body.spend(3); }
-    else if (e.type === 'bump' || e.type === 'thud') { chase.shake = Math.min(0.25, e.hard * 0.02); rescue.bump(e.hard); sound.hit(Math.min(1, e.hard * 0.08), 120); effects.burst(player.pos, player.vel, 16); if (e.type === 'bump' && e.hard > 6) { const lost = Math.min(body.hp - 1, Math.round(e.hard * 0.8)); body.hp -= lost; hud.message('UDARAC', `−${Math.round(lost)} HP`, 'warn'); } }
+    else if (e.type === 'bump' || e.type === 'thud') { chase.shake = Math.min(0.25, e.hard * 0.02); rescue.bump(e.hard); if (e.hard > 7) missions.break(1); sound.hit(Math.min(1, e.hard * 0.08), 120); effects.burst(player.pos, player.vel, 16); if (e.type === 'bump' && e.hard > 6) { const lost = Math.min(body.hp - 1, Math.round(e.hard * 0.8)); body.hp -= lost; hud.message('UDARAC', `−${Math.round(lost)} HP`, 'warn'); } }
     else if (e.type === 'land') {
       const hard = clamp(e.impact / PHYS.crashImpact, 0, 1);
-      rider.landDip = Math.max(rider.landDip, hard * 0.3); chase.shake = hard * 0.22;
+      missions.land(hard); rider.landDip = Math.max(rider.landDip, hard * 0.3); chase.shake = hard * 0.22;
       effects.burst(player.pos, player.vel, Math.round(12 + hard * 60)); effects.mark(player.pos, Math.atan2(player.vel.x, player.vel.z), 0.35 + hard * 1.5); sound.land(player, hard);
       const trick = trickName(e.spin, e.flip, landed);
       if (trick || e.airTime > 0.9) hud.message(trick || 'SKOK', `${e.airTime.toFixed(1)} s · ${e.height.toFixed(1)} m${e.sloppy ? ' · nesiguran doskok' : ''}`, e.sloppy ? 'warn' : 'good');
-      career.land(e);
+      career.land(e); secrets.landed();
     } else if (e.type === 'crash') {
-      vehicles.drop(); rescue.bump(25); stow(rider, false);
+      vehicles.drop(); rescue.bump(25); missions.fell(); stow(rider, false);
       ragdoll = new Ragdoll(rider.joints, player.vel, DT);
       rider.startCrash(player.vel);
       effects.burst(player.pos, player.vel, 90); effects.mark(player.pos, player.yaw, 1.7); sound.hit(1.3, 110); chase.shake = 0.3;
-      const lost = body.hurt(e, extra.hold, HELMETS.includes(wear(profile, player.style).head)); if (pack || events.joined || duels.on) body.hp = Math.max(12, body.hp); // nobody faints in the middle of the chaos
+      const lost = body.hurt(e, extra.hold, HELMETS.includes(wear(profile, player.style).head)); if (pack || events.joined || match.on) body.hp = Math.max(12, body.hp); // nobody faints in the middle of the chaos
       profile.stats.falls++;
       hud.message('PAD!', `${e.reason} · −${lost} HP`, 'bad');
     }
@@ -378,21 +412,62 @@ function faint() {
 
 // ---- Shops, huts and the bag
 const panel = new Panel({
-  profile, body, dress, save,
+  profile, body, dress, save, winter: () => winter,
   ride(slot) { if (['ski', 'board'].includes(slot)) setStyle(slot); },
   toggled(open) { input.held.clear(); input.enabled = playing && !open; $('menu').hidden = playing || open; $('keys').hidden = true; if (open) document.exitPointerLock?.(); else if (playing) { chase.snap(player.yaw); input.lock(canvas); } else showWho(); },
   sound: () => sound.hit(0.5, 900),
+  arranged(grew) { homes.tell(); const { plot } = player.inside.stop; redo(homes.on(plot)[0], grew); },
+  get parks() { return parks; }, goPark() { panel.hide(); fade(() => { if (player.inside) leaveRoom(); const q = stripOf(profile.home.area); player.onFoot = false; player.placeAt(q.gate.x, q.gate.z); player.yaw = q.yaw - Math.PI / 2; placed(); }); }, built() { homes.tell(); parks.mineUp(); layParks(true); }, swapped() { layParks(true); },
   area: (s) => areaAt(s.x, s.z).id,
-  ate(d, was) { sipping = 2.6; profile.stats.meals++; tune(); save(); hud.message(d.name, d.alc ? `${stageOf(body.drunk)} · ${promille(body.drunk)} ‰` : d.cure === true && was ? 'opet si trijezan' : d.bonus ? d.bonus.text : 'Dobar tek!', 'good'); },
+  ate(d, was) { sipping = 2.6; profile.stats.meals++; if (d.alc || DRINKS.has(d.id)) fun.poured(); tune(); save(); hud.message(d.name, d.alc ? `${stageOf(body.drunk)} · ${promille(body.drunk)} ‰` : d.cure === true && was ? 'opet si trijezan' : d.bonus ? d.bonus.text : 'Dobar tek!', 'good'); },
 });
-const busy = () => race || duels.on || ragdoll || ride || player.inside || !(player.mode === 'ground' || player.mode === 'walk');
+const busy = () => race || match.on || ragdoll || ride || player.inside || !(player.mode === 'ground' || player.mode === 'walk');
 function goIn() {
   if (player.inside) { useSpot(); return true; }
+  const plot = !busy() && player.speed < 5 && !events.joined && plotAt(player.pos.x, player.pos.z);
+  if (plot) { const all = homes.on(plot); if (all.length === 1 && all[0].mine) goHome(plot, all[0]); else homeDoor.show(plot); return true; }
+  const strip = !busy() && player.speed < 5 && !events.joined && (stripNear(player.pos.x, player.pos.z) || endNear(player.pos.x, player.pos.z));
+  if (strip) { if (stripNear(player.pos.x, player.pos.z)) { player.vel.set(0, 0, 0); panel.show('park', { q: strip }); } else toPark(strip); return true; }
+  const cave = !busy() && player.speed < 5 && !events.joined && caveAt(player.pos.x, player.pos.z); if (cave) { fade(() => { if (busy() || panel.open) return; wasOnFoot = player.onFoot; player.enter(openCave(cave)); doorway(); sound.hit(0.5, 140); }); return true; }
   const s = !busy() && player.speed < 5 && !events.joined && stopAt(player.pos.x, player.pos.z);
   if (!s) return false;
   fade(() => { if (busy() || panel.open) return; wasOnFoot = player.onFoot; player.enter(interior.open(s, detail > 0)); doorway(); sound.hit(0.5, 240); });
   return true;
 }
+// ---- A cabin of your own
+const homes = new Homes({ profile, net, nick: () => profile.nick, cups: () => shelf(profile, records).map((c) => c.tier), medals: () => medalsOf(records), looks: () => ({ look: wear(profile, 'ski'), board: wear(profile, 'board') }),
+  people: () => friends.list.map((f) => ({ id: f.peer.id, nick: f.peer.nick, look: f.peer.style === 'board' ? null : f.peer.look, board: f.peer.style === 'board' ? f.peer.look : null })) }), homeView = new HomeView(scene);
+function goHome(plot, who) { fade(() => { if (busy() || panel.open) return; if (who.mine) homes.tell(); wasOnFoot = player.onFoot; player.enter(interior.open(homes.stop(plot, who), detail > 0)); doorway(); sound.hit(0.5, 240); }); }
+/** The room again after something in it changed, without leaving it. */
+function redo(who, grew) { const { x, z } = player.pos, { yaw } = player, s = player.inside.stop, y = player.pos.y; const room = interior.open(homes.stop(s.plot, who), detail > 0); player.inside = chase.room = room; if (grew) { player.pos.set(room.x + room.enter.x, y, room.z + room.enter.z); player.yaw = yaw; } else player.pos.set(x, y, z); keepInside(room, player.pos); player.prev.copy(player.pos); }
+function bought(plot, no, big, small) { if (no) return no; save(); homes.tell(); hud.message(big, small, 'good'); sound.hit(0.8, 900); goHome(plot, homes.on(plot)[0]); return ''; }
+const homeDoor = new HomeDoor({ homes, enter: goHome, toggled(open, mouse) { renting = open; input.held.clear(); input.enabled = playing && !open; if (open) { document.exitPointerLock?.(); player.vel.set(0, 0, 0); } else if (mouse) input.lock(canvas); },
+  buy: (plot) => bought(plot, buyHome(profile, plot.area), 'KOLIBA JE TVOJA!', plot.mountain), move: (plot) => bought(plot, moveHome(profile, plot.area), 'PRESELJENO', plot.mountain) });
+/** To the door of my cabin. */
+function toHome() { const p = plotOf(profile.home?.area); if (!p) return false; quitRace(); events.leave(); player.onFoot = false; player.placeAt(p.door.x, p.door.z); player.yaw = p.door.yaw; placed(); return true; }
+// ---- And a snowpark beside it
+const parks = new Parks({ homes, net, player, save, told: (nick, points, best) => { hud.message(best ? 'NOVI REKORD TVOG PARKA' : 'VOŽNJA U TVOM PARKU', `${nick} · ${nice(points)}`, 'good'); } }), parkRun = new ParkRun(), parkView = new ParkView(scene, atmosphere);
+/** Builds what should stand into the snow. hurry: the owner is looking at it. */
+function layParks(hurry = false) { for (const q of parks.lay(hurry)) parkView.build(q, hurry || !playing); }
+/** To the gate, to ride it once more. */
+function toPark(q) { fade(() => { if (busy() || panel.open) return; const at = [q.x + q.dx * 5, q.z + q.dz * 5], { onFoot } = player; player.placeAt(...at); player.onFoot = onFoot; player.yaw = q.yaw; placed(); }); }
+function updatePark(dt) {
+  layParks(); const free = playing && !race && !match.on && !ride && !player.inside && !vehicles.craft && !player.onFoot, done = parkRun.update(dt, player, free && stripAt(player.pos.x, player.pos.z), free, tricks.active); if (!done) return;
+  const r = parks.rode(done.strip.area, profile.nick, done.points); if (r) { hud.message(r.best ? 'REKORD PARKA!' : 'VOŽNJA KROZ PARK', `${nice(done.points)} bodova`, 'good'); sound.hit(0.6, r.best ? 1200 : 900); }
+}
+/** The park from above, in the part of the screen that the window leaves free. */
+function stripView() {
+  const { cam } = chase, { q } = panel.stop, w = innerWidth, h = innerHeight, edge = $('panel').getBoundingClientRect().right, top = getTerrainHeight(q.x, q.z), mid = getTerrainHeight(q.mx, q.mz); shifted = true; cam.setViewOffset(w, h, -Math.min(edge, w * 0.6) / 2, 0, w, h);
+  cam.position.set(q.x - q.dx * 38 - q.dz * 10, top + 52, q.z - q.dz * 38 + q.dx * 10); cam.lookAt(q.mx - q.dx * 25, mid + 6, q.mz - q.dz * 25);
+}
+/** The whole room from under its ceiling, in the part of the screen that the window leaves free. */
+let shifted = false;
+function roomView(on) {
+  const { cam } = chase; if (!on) { if (shifted) { shifted = false; cam.clearViewOffset(); } return; }
+  const r = player.inside, w = innerWidth, h = innerHeight, edge = $('panel').getBoundingClientRect().right; shifted = true; cam.setViewOffset(w, h, -Math.min(edge, w * 0.6) / 2, 0, w, h);
+  cam.position.set(r.x + r.w / 2 - 0.4, r.y + r.h - 0.5, r.z + r.d / 2 - 0.4); cam.lookAt(r.x - r.w * 0.08, r.y + 0.7, r.z - r.d * 0.12);
+}
+
 // ---- Inside a pub or a shop
 const interior = new Interior(); let wasOnFoot = false, fading = 0;
 /** Dark for a moment, and in the dark something changes. */
@@ -400,14 +475,23 @@ function fade(change) {
   if (fading) return; fading = 1; input.held.clear(); $('fade').className = 'on';
   setTimeout(() => { change(); setTimeout(() => { fading = 0; $('fade').className = ''; }, 90); }, 190);
 }
-function doorway() { chase.room = player.inside; at.copy(player.pos); chase.snap(player.yaw); chase.settle(); effects.clearTracks(); zone = nextZone = null; if (player.inside) { hud.message(player.inside.name, SPOTS.hello[player.inside.kind], 'good'); stow(rider, true); } }
-const SPOTS = { hello: { pub: 'toplo je, izaberi stol', pizzeria: 'miriše iz krušne peći', bakery: 'svježe iz peći', clinic: 'tu te zakrpaju, a možeš i raditi', shop: 'pogledaj i isprobaj' }, counter: { shop: 'E: pogledaj ponudu', clinic: 'E: zakrpaj se ili radi', other: 'E: naruči' }, door: 'E: izađi van', fire: 'E: ugrij se uz vatru', jukebox: 'E: promijeni glazbu', mirror: 'E: ogledalo i tvoja oprema' };
-const spotText = (r) => { const s = spotAt(r, player.pos.x, player.pos.z); return !s ? '' : s.what === 'counter' ? SPOTS.counter[r.kind] || SPOTS.counter.other : SPOTS[s.what]; };
+function doorway() { chase.room = player.inside; at.copy(player.pos); chase.snap(player.yaw); chase.settle(); effects.clearTracks(); zone = nextZone = null; if (player.inside) { hud.message(player.inside.name, player.inside.kind === 'cave' ? THEMES[player.inside.stop.theme].hello : SPOTS.hello[player.inside.kind], 'good'); stow(rider, true); } }
+/** A cave as I left it: the chest open or not, and its owner at home if we are friends. */
+const openCave = (c) => interior.open({ ...c, open: !!(profile.secrets.chests >> c.n & 1), friend: c.theme === 5 && profile.secrets.yeti === 2 }, detail > 0);
+const SPOTS = { chest: 'E: otvori škrinju', yeti: 'E: pozdravi yetija', plan: 'E: uredi kolibu', bed: 'E: naspavaj se', trophies: 'E: trofeji', bar: 'E: natoči si', sauna: 'E: sauna', hello: { home: 'osjećaj se kao doma', pub: 'toplo je, izaberi stol', pizzeria: 'miriše iz krušne peći', bakery: 'svježe iz peći', clinic: 'tu te zakrpaju, a možeš i raditi', shop: 'pogledaj i isprobaj' }, counter: { shop: 'E: pogledaj ponudu', clinic: 'E: zakrpaj se ili radi', other: 'E: naruči' }, door: 'E: izađi van', fire: 'E: ugrij se uz vatru', jukebox: 'E: promijeni glazbu', mirror: 'E: ogledalo i tvoja oprema' };
+const spotText = (r) => { const s = spotAt(r, player.pos.x, player.pos.z); return !s || (s.what === 'chest' && r.stop.open) || (s.what === 'yeti' && !r.stop.friend) ? '' : s.what === 'counter' ? SPOTS.counter[r.kind] || SPOTS.counter.other : SPOTS[s.what]; };
 function leaveRoom() { const s = player.inside.stop; player.onFoot = wasOnFoot; player.placeAt(s.x, s.z); player.yaw = s.yaw; }
 function useSpot() {
   const r = player.inside, s = spotAt(r, player.pos.x, player.pos.z); if (!s || fading) return;
   if (s.what === 'door') fade(() => { if (player.inside) { leaveRoom(); sound.hit(0.5, 240); } });
   else if (s.what === 'counter') { player.vel.set(0, 0, 0); if (r.kind === 'clinic') { showRent(true); return; } if (r.kind === 'shop') player.yaw = -0.5; panel.show(r.kind === 'shop' ? 'shop' : 'food', r.stop); }
+  else if (s.what === 'plan') { player.vel.set(0, 0, 0); panel.show('home', r.stop); }
+  else if (s.what === 'trophies') { player.vel.set(0, 0, 0); const { who } = r.stop; panel.show('trophies', { mine: who.mine, medals: who.medals, list: who.mine ? shelf(profile, records) : CUPS.map((c, i) => ({ ...c, tier: who.cups[i] })) }); }
+  else if (s.what === 'bed') fade(() => { body.hp = body.max.hp; body.stamina = body.max.stamina; save(); hud.message('NASPAVAN KAO BEBA', 'zdravlje i stamina su puni', 'good'); });
+  else if (s.what === 'sauna') fade(() => { body.stamina = body.max.stamina; body.drunk = 0; hud.message('SAUNA', 'stamina je puna, a glava bistra', 'good'); });
+  else if (s.what === 'bar') { sipping = 2.6; fun.poured(); body.stamina = Math.min(body.max.stamina, body.stamina + 15); sound.hit(0.3, 1300); hud.message('KUĆA ČASTI', 'stamina +15', 'good'); }
+  else if (s.what === 'chest') { if (secrets.open(r.stop.n)) { const { x, z } = player.pos, { y } = player.pos; player.inside = chase.room = openCave(r.stop); player.pos.set(x, y, z); player.prev.copy(player.pos); } }
+  else if (s.what === 'yeti') { if (r.stop.friend) { body.hp = body.max.hp; body.stamina = body.max.stamina; hud.message('YETI TE ZAGRLIO', 'zdravlje i stamina su puni', 'good'); sound.hit(0.6, 90); } }
   else if (s.what === 'mirror') { player.vel.set(0, 0, 0); player.yaw = -Math.PI / 2; panel.show('bag'); }
   else if (s.what === 'jukebox') { const n = radio.next() || radio.next(); profile.radio = radio.station; hud.message(n.name, n.note, 'good'); }
   else { body.stamina = body.max.stamina; hud.message('UGRIJAO SI SE', 'stamina je opet puna', 'good'); }
@@ -421,7 +505,7 @@ function openBag() {
 // ---- Map
 const bigMap = new BigMap({
   guide, me: () => ({ x: player.pos.x, z: player.pos.z, yaw: player.yaw }), friends: () => friends.list.filter((f) => f.here).map((f) => ({ x: f.p.pos.x, z: f.p.pos.z, name: f.peer.nick })),
-  marks: () => [...vehicles.marks(), ...rescue.marks(), ...events.marks()], noTaxi: (goal) => (race || duels.on ? 'Ne tijekom utrke.' : vehicles.noTaxi(goal)), callTaxi: (goal) => (race || duels.on ? 'Ne tijekom utrke.' : vehicles.call(goal)),
+  marks: () => [...vehicles.marks(), ...rescue.marks(), ...missions.marks(), ...events.marks()], noTaxi: (goal) => (race || match.on ? 'Ne tijekom utrke.' : vehicles.noTaxi(goal)), callTaxi: (goal) => (race || match.on ? 'Ne tijekom utrke.' : vehicles.call(goal)),
   toggled(open) { input.held.clear(); input.enabled = playing && !open; if (open) document.exitPointerLock?.(); else if (playing) input.lock(canvas); },
 });
 
@@ -434,13 +518,31 @@ const vehicles = new Vehicles({
 // ---- Ski patrol
 const rescue = new Rescue({
   player, vehicles, guide, net, gain, boost: () => career.boost, message: (...a) => hud.message(...a), say: (t) => chat.add('', t), sound: (v, f) => sound.hit(v, f),
-  busy: () => race || duels.on || events.joined || ride || player.inside, rescued() { profile.stats.rescues++; },
+  busy: () => race || match.on || events.joined || ride || player.inside, rescued() { profile.stats.rescues++; },
 }), rescueView = new RescueView(scene);
 const helpHere = () => (!rescue.duty && !vehicles.craft && !busy() && player.speed < 6 ? helpAt(player.pos.x, player.pos.z) : null);
+// ---- Jobs from people on the mountains
+const missions = new Missions({
+  player, guide, net, profile, save, gain, boost: () => career.boost, message: (...a) => hud.message(...a), say: (t) => chat.add('', t), sound: (v, f) => sound.hit(v, f), craft: () => !!vehicles.craft,
+  busy: () => !!race || match.on || rescue.duty || events.joined, near: () => friends.list.filter((f) => f.here).map((f) => ({ id: f.peer.id, pos: f.p.pos })), bulletin: (big, small) => { bulletin.push([big, small]); }, won: (id) => career.give(id),
+  shards(n) { effects.burst(player.pos, player.vel, 30 * n); },
+  race(g, step) { const course = courseById[g.course], start = Math.round((clock.now() + (net.list.length ? 12 : 5)) * 100) / 100; net.tell({ k: 'go', c: course.id, at: start, r: [g.n, step] }); enterRace(course, start, { g, step, real: true }); },
+}), missionView = new MissionView(scene); crowd.guests = missions.people;
+/** What somebody here has to say, like Vehicles.offer(). */
+function workHere() { const g = !ride && !ragdoll && missions.giver; return g ? { text: g.name, go: () => showTalk(g) } : null; }
+let talking = null;
+function showTalk(g) {
+  if (!!g === !!talking) return; talking = g; renting = !!g; $('talk').hidden = !g; input.held.clear(); input.enabled = playing && !g; if (!g) { input.lock(canvas); return; }
+  document.exitPointerLock?.(); player.vel.set(0, 0, 0); $('talkName').textContent = g.name; $('talkText').textContent = missions.words(g); $('talkTerms').textContent = missions.terms(g);
+  $('talkYes').textContent = g.kind === 'rival' ? 'Utrkujmo se' : 'Može, idemo'; $('talkYes').focus(); sound.hit(0.3, 640);
+}
+const agree = () => { const g = talking; showTalk(null); if (g) missions.accept(g); };
+$('talkYes').addEventListener('click', agree); $('talkNo').addEventListener('click', () => showTalk(null));
+addEventListener('keydown', (e) => { if (!talking || e.repeat) return; const yes = ['KeyE', 'Enter'].includes(e.code), no = ['Escape', 'KeyX'].includes(e.code); if (yes || no) { e.preventDefault(); e.stopImmediatePropagation(); if (yes && document.activeElement !== $('talkNo')) agree(); else showTalk(null); } }, true);
 // ---- Random events
 const events = new Events({
   player, net, now: () => clock.now(), enabled: () => settings.events, touch: () => touch.on, nick: () => profile.nick, gain, say: (t) => chat.add('', t), message: (...a) => hud.message(...a), sound: (v, f) => sound.hit(v, f),
-  free: () => !race && !ride && !duels.on, scored: () => career.note('events'), race: enterRace, rumble(n) { sound.hit(0.12 + 0.5 * n, 55); chase.shake = Math.max(chase.shake || 0, 0.16 * n * n); }, caught() { if (player.mode !== 'crash') player.crash('Zatrpala te lavina'); },
+  free: () => !race && !ride && !match.on, scored: () => career.note('events'), race: enterRace, rumble(n) { sound.hit(0.12 + 0.5 * n, 55); chase.shake = Math.max(chase.shake || 0, 0.16 * n * n); }, caught() { if (player.mode !== 'crash') player.crash('Zatrpala te lavina'); },
   place(s) { const off = (Math.random() - 0.5) * 12; if (player.onFoot) player.onFoot = false; player.placeAt(s.x + off * Math.cos(s.yaw), s.z - off * Math.sin(s.yaw)); player.yaw = s.yaw; placed(); },
 });
 // ---- Tricks Battle and Showdown
@@ -455,13 +557,46 @@ const duels = new Duels({
     career.note('duels'); if (mode === 'showdown') career.note('mass'); save(); again = { mode, left: 14 };
   },
 });
+// ---- Tag, snowballs, gestures and glasses
+/** Clears everything else away before a match, without ending the match itself. */
+function makeRoom(game) { const m = game.match; game.match = null; quitRace(); events.leave(); game.match = m; invite = null; showBoard(false); if (ragdoll) rider.endCrash(); if (ride) { ride = null; player.riding = false; } }
+const tag = new Tag({
+  player, net, now: () => clock.now(), touch: () => touch.on, nick: () => profile.nick, area: () => areaAt(player.pos.x, player.pos.z).id, friends: () => friends.list.filter((f) => f.here).map((f) => ({ id: f.peer.id, p: f.p })),
+  gain, say: (t) => chat.add('', t), message: (...a) => hud.message(...a), sound: (v, f) => sound.hit(v, f), started() { makeRoom(tag); crowd.pack = tag.show; },
+  place(x, z, yaw, speed) { if (ragdoll) rider.endCrash(); player.craft = null; player.riding = player.onFoot = false; player.placeAt(x, z); player.yaw = yaw; placed(); player.vel.set(Math.sin(yaw) * speed, 0, Math.cos(yaw) * speed); },
+  done(place) { const c = profile.career; c.tags++; if (place === 1) c.tagWins++; save(); again = { mode: 'tag', left: 14 }; },
+});
+/** Whichever match is on, duel or tag. */
+const match = {
+  get on() { return duels.on || tag.on; }, get holding() { return duels.holding || tag.holding; }, get hint() { return duels.hint || tag.hint; }, get invite() { return duels.invite || tag.invite; },
+  leave(note) { duels.leave(note); tag.leave(note); }, join() { if (duels.invite) duels.join(); else tag.join(); }, text: (n) => (duels.on ? duels.text(n) : tag.text(n)), marks: () => (duels.on ? duels.marks() : tag.marks()),
+};
+const DRINKS = new Set(['caj', 'kakao', 'kava', 'mlijeko', 'energija', 'bkava']), sight = { from: new THREE.Vector3(), dir: new THREE.Vector3() }, ballAt = new THREE.Vector3(), ballV = new THREE.Vector3();
+const fun = new Fun({
+  player, rider, body, net, friends: () => friends.list, guests: () => (player.inside ? interior.people : []), room: () => player.inside, touch: () => touch.on, open: () => settings.snow,
+  people() { const near = (o) => Math.abs(o.p.pos.x - player.pos.x) < 70 && Math.abs(o.p.pos.z - player.pos.z) < 70, { yeti } = secrets; return [...crowd.riding, ...crowd.still, ...(yeti.here && !secrets.fled ? [yeti] : [])].filter(near); },
+  /** From the eye through the dot, which sits a little above the middle. */
+  ray() { const { cam } = chase; sight.from.copy(cam.position); sight.dir.set(0, 0.2, 0.5).unproject(cam).sub(cam.position).normalize(); player.aimYaw = Math.atan2(sight.dir.x, sight.dir.z); return sight; },
+  no: () => (!playing || ragdoll || player.inside || vehicles.craft ? true : race && !race.done ? 'ne tijekom utrke' : duels.on ? 'ne tijekom dvoboja' : !settings.snow ? 'uključi grudanje u postavkama' : ''),
+  soft: () => !!race || match.on || events.joined || missions.job || rescue.duty, message: (...a) => hud.message(...a), sound: (...a) => sound.hit(...a), say: (o, t) => crowd.say(o, t),
+  splat(p, v, n) { effects.burst(ballAt.copy(p), ballV.copy(v).multiplyScalar(0.25), n); }, splash, shake(k) { chase.shake = Math.max(chase.shake || 0, k); }, sip() { sipping = 2.6; }, cheered: () => gain({ money: 0, xp: 15 }),
+}), funView = new FunView(scene), wheel = new Wheel((n) => { if (!n) { startDuel('tag'); return; } const no = fun.show(n); if (no) hud.message('GESTE', no, 'warn'); }, () => sound.hit(0.15, 700));
+let snowPad = false;
+function updateFun(dt) {
+  if (!input.enabled || paused) { fun.power = -1; wheel.show(false); } const pad = input.held.has('Snow'); if (pad && !snowPad && player.inside) fun.raise(); snowPad = pad;
+  fun.update(dt, input.enabled && !wheel.open && input.throwing(player.airborne)); wheel.update(dt); showAim(fun);
+  tag.update(dt); if (!tag.on && crowd.pack === tag.show) crowd.pack = null;
+}
+function drawFun(dt) {
+  const inside = player.inside ? interior.scene : null; funView.update(dt, fun, tag, [{ rider, p: player.sip && fun.glass > 0 && inside ? { ...player, toast: true, yaw: player.yaw } : player }, ...friends.list.filter((f) => f.here), ...fun.fights.map((f) => f.o), ...(inside ? interior.people.map((o) => (o.p.sip ? { rider: o.rider, p: { toast: true, yaw: o.p.yaw } } : o)) : [])], inside);
+}
 let again = null; // one more match with a single key
 /** From the menu too: then the game starts first. */
 function startDuel(mode) {
   if (!playing) { $('play').click(); if (!playing) return; } else if (paused) pause(false);
   if (race && !race.done) { hud.message('NE TIJEKOM UTRKE', '', 'warn'); return; }
   if (player.inside) leaveRoom();
-  duels.start(mode); again = null;
+  if (mode === 'tag') tag.start(); else duels.start(mode); again = null;
 }
 function updateDuel(dt) {
   duels.update(dt); if (again && (again.left -= dt) < 0) again = null;
@@ -487,7 +622,7 @@ function callGhost(course) {
 /** The body is made on the start line, never during a ride. */
 function dressGhost() { if (!ghost?.got || ghost.put) return; ghost.put = true; ghostView.take(ghost.got.ghost, ghost.got.nick); ghost.splits = ghost.got.ghost.splits(courseById[ghost.id]); }
 function updateGhost(dt) {
-  if (playing && !race && (ghostLook -= dt) < 0) { ghostLook = 0.5; const c = courses.find((c) => Math.hypot(c.marker.x - player.pos.x, c.marker.z - player.pos.z) < 160); if (c) callGhost(c); }
+  if (playing && !race && (ghostLook -= dt) < 0) { ghostLook = 0.5; const c = courses.find((c) => !engine(c) && Math.hypot(c.marker.x - player.pos.x, c.marker.z - player.pos.z) < 160); if (c) callGhost(c); }
   if (!race || pack || race.done || !ghost?.put || ghost.id !== race.course.id || studio.open) { ghostView.hide(); return; }
   ghostView.update(dt, race.started ? race.time : 0, chase.cam.position, at);
 }
@@ -513,7 +648,7 @@ const studio = new Studio({
 });
 function openStudio() {
   if (!playing || studio.open || panel.open || bigMap.open || renting || chat.open) return;
-  const no = ragdoll ? 'pričekaj da ustaneš' : (race && !race.done) || duels.on || events.holding ? 'pogledaj kad utrka završi' : player.inside ? 'prvo izađi van' : tape.count < 15 ? 'još nema što pokazati' : ''; if (no) { hud.message('REPLAY', no, 'warn'); return; }
+  const no = ragdoll ? 'pričekaj da ustaneš' : (race && !race.done) || match.on || events.holding ? 'pogledaj kad utrka završi' : player.inside ? 'prvo izađi van' : tape.count < 15 ? 'još nema što pokazati' : ''; if (no) { hud.message('REPLAY', no, 'warn'); return; }
   pause(false, false); input.held.clear(); input.enabled = false; showBoard(false); if (!studio.show()) { input.enabled = true; return; }
   document.exitPointerLock?.(); touch.release(); $('hud').hidden = true; before = ''; for (const l of [nameTag, ...bubbles, ghostView.label, ...friends.list.flatMap((f) => [f.name, f.speech])]) l.hide();
 }
@@ -544,7 +679,21 @@ function drawFilm(dt) {
 // ---- Challenges, sponsors and the season
 const career = new Career({ profile, gain, level: () => levelOf(profile.xp), say: (t) => chat.add('', t), news: (big, small) => { bulletin.push([big, small]); }, changed: () => { unsent = true; careerPage?.draw(); } });
 let unsent = false, sentAt = 0; const bulletin = []; let quietFor = 0;
-const careerPage = new CareerPage($('career'), { crew: team, records, courses: [...allCourses, { id: 'combo', name: 'NAJBOLJI COMBO' }], career, profile, league: () => profile.career.rank, start: startDuel, save, nick: () => profile.nick });
+// ---- Secrets of the mountains
+const secrets = new Secrets({
+  player, profile, net, save, gain, now: () => clock.now(), busy: () => !!race || match.on || !!ride || !playing, won: (id) => career.give(id), news: (big, small) => { bulletin.push([big, small]); }, message: (...a) => hud.message(...a), say: (t) => chat.add('', t), sound: (v, f) => sound.hit(v, f),
+  ring: (v, high) => sound.ring(v, high), burst(p, n) { effects.burst(ballAt.copy(p), still, n); }, changed() { markSecrets(); careerPage?.draw(); },
+}), secretView = new SecretView(scene, effects.trails.mesh.material);
+// ---- The winter night: markets, fires, torches and fireworks
+const winter = new Winter({
+  player, profile, body, net, save, gain, now: () => clock.now(), busy: () => !!busy() || events.live && events.joined, near: () => friends.list.filter((f) => f.here && !f.p.inside).map((f) => f.p.pos), won: (id) => career.give(id), message: (...a) => { if (playing) hud.message(...a); }, say: (t) => chat.add('', t),
+  sound: (v, f) => sound.hit(v, f), sky: (...a) => { if (playing) sound.rocket(...a); }, shop(s) { player.vel.set(0, 0, 0); panel.show(s.goods ? 'goods' : 'food', s); }, threw() { rider.toss = 0; },
+}), folk = new WinterFolk(() => clock.now()), winterView = new WinterView({ scene, scenery, atmosphere, renderer });
+folk.make();
+/** What I have found goes on the map and the radar. */
+function markSecrets() { for (let i = marked.length - 1; i >= 0; i--) if (['cave', 'legend', 'bell'].includes(marked[i].kind)) marked.splice(i, 1); marked.push(...secrets.places()); }
+markSecrets();
+const careerPage = new CareerPage($('career'), { hunt: secrets, crew: team, records, courses: [...allCourses, { id: 'combo', name: 'NAJBOLJI COMBO' }], career, profile, league: () => profile.career.rank, start: startDuel, save, nick: () => profile.nick });
 /** Good news waits for a calm moment instead of covering a trick. */
 function updateCareer(dt) {
   career.ride(dt, player, areas.indexOf(areaAt(player.pos.x, player.pos.z)));
@@ -567,7 +716,7 @@ function showRent(open, mouse = true) {
     b.querySelector('b').textContent = names[id]; b.querySelector('span').textContent = desk ? notes[id] : `${k.price} € za ${k.time / 60} min · ${k.seats === 2 ? 'ti i još jedan' : 'ti i još troje'}`;
   }
   $('rentTea').hidden = !player.inside;
-  const r = vehicles.rental; $('rentBack').hidden = !r || r.duty || !!desk; if (r) $('rentBack').textContent = `Vrati ${r.kind === 'heli' ? 'helikopter' : 'sanjke'}, +${refund(r)} €`;
+  const r = vehicles.rental; $('rentBack').hidden = !r || r.duty || r.own || !!desk; if (r) $('rentBack').textContent = `Vrati ${r.kind === 'heli' ? 'helikopter' : 'sanjke'}, +${refund(r)} €`;
 }
 let desk = null;
 /** A check-up and a bandage; what is wrong, or ''. */
@@ -590,7 +739,7 @@ $('rentClose').addEventListener('click', () => showRent(false));
 $('rentTea').addEventListener('click', () => { const s = desk; showRent(false, false); panel.show('food', s); });
 $('rentBack').addEventListener('click', () => { const back = vehicles.giveBack(); showRent(false); hud.message('VRAĆENO', `+${back} €`, 'good'); });
 addEventListener('keydown', (e) => {
-  if (!renting || e.repeat) return;
+  if (!renting || talking || homeDoor.open || e.repeat) return;
   const kind = [...document.querySelectorAll('[data-rent]')].filter((b) => !b.hidden)[['Digit1', 'Digit2', 'Digit3'].indexOf(e.code)]?.dataset.rent;
   if (kind || e.code === 'Escape' || e.code === 'KeyE') { e.preventDefault(); e.stopImmediatePropagation(); if (kind) rent(kind); else showRent(false); }
 }, true);
@@ -628,9 +777,9 @@ function trickEvents() {
   for (const e of tricks.events.splice(0)) {
     if (e.type === 'lost') { if (e.points > 50) hud.comboEnd('0', 'Combo izgubljen', 'on bad'); continue; }
     const best = records.combo(e.points), text = e.names.slice(-5).join(' + ') || 'Skok';
-    const pay = comboPay(e.points); pay.money = Math.round(pay.money * (body.bonus?.pay || 1) * career.boost); profile.stats.combos++; gain(pay);
+    const pay = comboPay(e.points); pay.money = Math.round(pay.money * (body.bonus?.pay || 1) * (body.cheer?.pay || 1) * career.boost); profile.stats.combos++; gain(pay);
     hud.comboEnd(`+${nice(e.points)}${pay.money ? `  ${nice(pay.money)} €` : ''}`, best && e.points > 500 ? text + ' · REKORD' : text, 'on good');
-    events.combo(e.points); duels.combo(e.points, e.names); career.combo(e.points, e.names, HELD);
+    parkRun.combo(e.points); events.combo(e.points); duels.combo(e.points, e.names); career.combo(e.points, e.names, HELD);
     if (best) { net.tell({ k: 'best', best: records.mine }); if (e.points > 500) team.done('combo', e.points); }
     if (e.points >= 3000) sound.hit(0.4, 900);
   }
@@ -638,12 +787,29 @@ function trickEvents() {
 
 // ---- Races
 const mySlot = () => [net.id, ...net.list.map((p) => p.id)].sort().indexOf(net.id);
-function enterRace(course, start) {
+/** Checked { g, step } of a rival somebody races against, or null. */
+function rivalOf(r, course) { const g = Array.isArray(r) && givers[r[0]]; return g?.kind === 'rival' && g.course === course.id && Number.isInteger(r[1]) && r[1] >= 0 && r[1] <= STEPS ? { g, step: r[1], real: false } : null; }
+/** Races on something with an engine: it is lent for the race only. */
+const engine = (course) => course.kind === 'sled' || course.kind === 'heli';
+function mount() {
+  const { course } = race; if (!engine(course) || player.craft || ragdoll) return;
+  const g = race.started && race.gate; if (g) { player.yaw = Math.atan2(g.x - player.pos.x, g.z - player.pos.z); chase.snap(player.yaw); }
+  stow(rider, false); vehicles.sit(course.kind, player.pos.x, player.pos.z, player.yaw, { race: true });
+  if (course.kind === 'heli') { const s = race.started ? null : gridSpot(course, net.list.length ? mySlot() : 0); if (s) { player.pos.y = s.y; player.prev.copy(player.pos); at.copy(player.pos); } player.craft.air = true; player.craft.power = 1; }
+}
+/** Back on your own skis; out of the air you come down where the race begins. */
+function dismount() {
+  if (!race || !engine(race.course) || !player.craft?.race) return;
+  const { marker } = race.course, high = player.craft.kind === 'heli'; player.craft = null; player.riding = player.onFoot = false;
+  player.placeAt(high ? marker.x : player.pos.x, high ? marker.z : player.pos.z); if (high) player.yaw = marker.yaw; player.vel.set(0, 0, 0); placed(); stow(rider, false);
+}
+function enterRace(course, start, rival = null) {
   if (course.mass) { enterMass(course, start); return; }
   const s = gridSpot(course, net.list.length ? mySlot() : 0);
   if (player.onFoot) player.onFoot = false;
   player.placeAt(s.x, s.z); player.yaw = s.yaw; placed();
-  race = new Race(course, start); myTape = new GhostTape(player.style, wear(profile, player.style)); callGhost(course); invite = null; results = []; racers = new Map(); showBoard(false);
+  if (course.kind) hud.message(course.name, touch.on && KIND[course.kind].touch || KIND[course.kind].how, 'good');
+  race = new Race(course, start); mount(); myTape = new GhostTape(player.style, wear(profile, player.style)); if (rival) { ghost = null; ghostView.take(null); race.rival = rival; race.show = crowd.pack = new RivalShow(rival.g, rival.step, course); } else if (engine(course)) { ghost = null; ghostView.take(null); } else callGhost(course); invite = null; results = []; racers = new Map(); showBoard(false);
   net.tell({ k: 'in', c: course.id, at: start });
 }
 /** Everyone racing for real, in the same order on every computer. */
@@ -710,19 +876,19 @@ function startHere() {
   enterRace(course, start);
   return true;
 }
-function joinRace() { if (ragdoll || ride || race || duels.on) return; if (again && !duels.invite && !invite) startDuel(again.mode); else if (duels.invite) duels.join(); else if (invite) enterRace(invite.course, invite.at); else events.go(); }
+function joinRace() { if (ragdoll || ride || race || match.on) return; if (again && !match.invite && !invite) startDuel(again.mode); else if (match.invite) match.join(); else if (invite) enterRace(invite.course, invite.at, invite.rival); else if (missions.invite) missions.join(); else events.go(); }
 function quitRace(note) {
-  duels.leave();
+  match.leave();
   if (!race) return;
   settle();
   if (!race.done) { net.tell({ k: 'out' }); if (note) hud.message('UTRKA PREKINUTA', note); }
-  race = null; racers.clear(); endMass();
+  dismount(); race = null; racers.clear(); endMass(); if (crowd.pack instanceof RivalShow) crowd.pack = null;
 }
 /** Extra pay for everyone who finished behind you, once the race is over. */
 function settle() {
   if (!race.done || race.settled) return;
   race.settled = true;
-  const n = Math.min(8, results.filter((r) => !r[2] && r[1] > race.mine).length);
+  const n = Math.min(8, results.filter((r) => !r[2] && !r[3] && r[1] > race.mine).length);
   if (n) { gain({ money: n * BEATEN_PAY, xp: n * 60 }); chat.add('', `Nagrada za plasman: +${n * BEATEN_PAY} €`); }
 }
 let invited = null; // racers of a mass race I have not joined yet
@@ -730,9 +896,16 @@ function hearEvent(p, m) {
   if (m.k === 'best') { records.meet(p.nick, m.best); setTimeout(() => team.refresh(true), 5000); return; }
   if (m.k === 'out') { racers.delete(p.id); return; }
   if (m.k === 'ev') { events.hear(p, m); return; }
+  if (m.k === 'se' || m.k === 'ye') { secrets.hear(p, m); return; }
+  if (m.k === 'fw' || m.k === 'fl' || m.k === 'ku') { winter.hear(p, m); return; }
   if (m.k === 'sp') { career.hear(p.nick, m); return; }
+  if (m.k === 'ho') { homes.hear(p, m); const s = player.inside?.stop; if (s?.who && !s.who.mine && s.who.id === p.id) { const who = homes.on(s.plot).find((w) => w.id === p.id); if (who) redo(who); } return; }
   if (['du', 'dj', 'dq', 'dz'].includes(m.k)) { duels.hear(p, m); return; }
+  if (['lu', 'lj', 'lq', 'lt', 'lz'].includes(m.k)) { tag.hear(p, m); return; }
+  if (['sb', 'sh', 'cl'].includes(m.k)) { fun.hear(friends.all.get(p.id), m, performance.now()); return; }
   if (m.k === 'sos') { const f = friends.all.get(p.id); if (f) f.sos = hearRescue(m); return; }
+  if (['mi', 'mj', 'ml', 'mt', 'mc', 'me'].includes(m.k)) { missions.hear(p, m); return; }
+  if (m.k === 'pk' || m.k === 'pr') { parks.hear(p, m); return; }
   if (m.k === 'park') { vehicles.hear(friends.all.get(p.id), m); return; }
   const course = typeof m.c === 'string' && Object.hasOwn(courseById, m.c) ? courseById[m.c] : null;
   if (!course || !Number.isFinite(m.at)) return;
@@ -740,7 +913,7 @@ function hearEvent(p, m) {
   // Remember who is in, also before I am.
   if (m.k === 'in' && course.mass && !same && wait > 0 && wait < 60) { if (invited?.at !== m.at) invited = { at: m.at, ids: new Map() }; invited.ids.set(p.id, p.nick); }
   if (m.k === 'ram') { if (same && Number.isInteger(m.b)) pack?.rammed(m.b); return; }
-  if (m.k === 'go' && !race && !duels.on && wait > 1 && wait < 25) { invite = { course, at: m.at, nick: p.nick }; sound.hit(0.4, 800); chat.add('', `${p.nick} kreće utrku ${course.name}`); }
+  if (m.k === 'go' && !race && !match.on && wait > 1 && wait < 25) { invite = { course, at: m.at, nick: p.nick, rival: rivalOf(m.r, course) }; sound.hit(0.4, 800); chat.add('', `${p.nick} kreće utrku ${course.name}`); }
   else if (m.k === 'in' && same && !racers.has(p.id) && !(course.mass && race.started)) { racers.set(p.id, p.nick); crew.add(p.id); net.tell({ k: 'in', c: course.id, at: race.at }, p); } // so both know
   else if (m.k === 'done' && same && Number.isFinite(m.t) && m.t >= course.least && m.t < 3600) { racers.delete(p.id); results.push([p.nick, m.t]); if (race.done) showResults(); }
 }
@@ -754,11 +927,11 @@ function raceEvents() {
     else {
       const t = Math.round(race.total * 100) / 100, best = records.finish(race.course.id, t), m = medal(race.course, t);
       const pay = racePay(race.course, m, best); pay.money = Math.round(pay.money * career.boost); race.mine = t; profile.stats.races++; if (m) profile.stats.medals++; gain(pay); career.note('races'); if (m) career.note('medals');
-      if (best) team.done(race.course.id, t, myTape.text());
+      if (best) team.done(race.course.id, t, engine(race.course) ? undefined : myTape.text());
       results.push([profile.nick, t]);
       net.tell({ k: 'done', c: race.course.id, at: race.at, t }); if (best) net.tell({ k: 'best', best: records.mine });
       hud.message(clockText(t), [`+${pay.money} €`, m && 'MEDALJA: ' + m, best && 'osobni rekord', race.missed && `promašena vrata: ${race.missed}`].filter(Boolean).join(' · ') || 'CILJ', m || best ? 'good' : '');
-      sound.hit(0.8, 700); race.over = 9; showResults();
+      sound.hit(0.8, 700); race.over = 9; if (race.rival) { const { g, step, real } = race.rival; if (missions.raced(g, step, t, race.show.T, real)) race.over = 6; results.push([g.name, Math.round(race.show.T * 100) / 100, false, true]); } showResults();
     }
   }
 }
@@ -786,9 +959,11 @@ function updateRace(dt) {
   raceView.update(dt, race, chase.cam.position); if (race && !race.started) dressGhost(); updateGhost(dt); if (splitFor > 0 && ((splitFor -= dt) <= 0 || !race)) { splitFor = 0; $('split').className = ''; }
   $('raceInfo').hidden = !race;
   if (race && pack) { updateMass(); if (!race) return; }
+  if (crowd.pack instanceof RivalShow) { if (race?.show !== crowd.pack) crowd.pack = null; else { const t = clock.now() - race.at, { show } = race; if (show.t < show.T && t >= show.T && !race.done) { hud.message(race.rival.g.name, 'već je u cilju', 'warn'); sound.hit(0.5, 260); } show.t = t; } }
   if (!race) return;
   if (race.done && pack) { hud.show('raceInfo', massBoard()); if ((race.over -= dt) <= 0) { settle(); race = null; racers.clear(); endMass(); } return; }
-  if (race.done) { if (results.length < 2) $('raceInfo').textContent = `${race.course.name}\n${clockText(race.total)}`; if ((race.over -= dt) <= 0 && !racers.size || race.over < -40) { settle(); race = null; } return; }
+  if (race.done) { if (results.length < 2) $('raceInfo').textContent = `${race.course.name}\n${clockText(race.total)}`; if ((race.over -= dt) <= 0 && !racers.size || race.over < -40) { settle(); dismount(); race = null; } return; }
+  if (race.started) mount(); // after a fall the snowmobile is there again
   const left = race.at - clock.now();
   if (!race.started) {
     const n = Math.ceil(left);
@@ -796,10 +971,14 @@ function updateRace(dt) {
     else if (n !== lamp) { lamp = n; hud.message(n > 3 ? `START ZA ${n}` : String(n), n > 3 ? 'ekipa se skuplja' : race.course.name); if (n <= 3) sound.hit(0.5, 500); }
   }
   if (pack) { hud.show('raceInfo', [race.course.name, `${race.part} · ${GEAR[race.gear]}`, race.started ? `mjesto ${placeNow()} / ${FIELD}` : `${racers.size + 1} ${racers.size ? 'igrača' : 'igrač'}, ostalo botovi`, clockText(race.total), `vrata ${race.next} / ${race.course.gates.length}`, !touch.on && 'X odustani'].filter(Boolean).join('\n')); return; }
-  const ahead = friends.list.filter((f) => racers.has(f.peer.id) && f.here && race.course.run.v(f.p.pos.x, f.p.pos.z) > race.course.run.v(player.pos.x, player.pos.z)).length + results.length, all = racers.size + results.length + 1;
-  hud.show('raceInfo', [race.course.name, clockText(race.total), `vrata ${race.next} / ${race.course.gates.length}`, ghost?.put && ghost.id === race.course.id && `duh ${ghost.got.own ? 'tvoj rekord' : ghost.got.nick}${race.gap === undefined ? ' ' + clockText(ghost.got.value) : ` ${gapText(race.gap)} s`}`, all > 1 && `mjesto ${ahead + 1} / ${all}`, !touch.on && 'X odustani'].filter(Boolean).join('\n'));
+  const ahead = friends.list.filter((f) => racers.has(f.peer.id) && f.here && race.course.along(f.p.pos.x, f.p.pos.z) > race.course.along(player.pos.x, player.pos.z)).length + results.length, all = racers.size + results.length + 1;
+  hud.show('raceInfo', [race.course.name, clockText(race.total), race.rival && rivalGap(), race.course.kind === 'heli' ? `prsten ${race.next} / ${race.course.gates.length} · ${ringText()}` : `vrata ${race.next} / ${race.course.gates.length}`, ghost?.put && ghost.id === race.course.id && `duh ${ghost.got.own ? 'tvoj rekord' : ghost.got.nick}${race.gap === undefined ? ' ' + clockText(ghost.got.value) : ` ${gapText(race.gap)} s`}`, all > 1 && `mjesto ${ahead + 1} / ${all}`, !touch.on && 'X odustani'].filter(Boolean).join('\n'));
 }
 
+/** Where the next ring is, seen from my height. */
+function ringText() { const d = Math.round(race.gate.y - player.pos.y - 1); return Math.abs(d) < 4 ? 'na visini' : d > 0 ? `${d} m iznad` : `${-d} m ispod`; }
+/** How far the rival is ahead. */
+function rivalGap() { const { show, course } = race, d = Math.round(course.z0 + show.L * Math.min(1, show.part(show.t)) - course.run.v(player.pos.x, player.pos.z)); return `${race.rival.g.name} ${show.t >= show.T ? 'je u cilju' : d > 0 ? `${d} m ispred` : `${-d} m iza`}`; }
 /** Tab: best times and combos of everyone met. */
 function showBoard(open) {
   $('board').hidden = !open;
@@ -815,7 +994,7 @@ function showBoard(open) {
 }
 
 function step(keys) {
-  if ((race && !race.started && !race.done) || events.holding || duels.holding) { player.prev.copy(player.pos); return; } // waiting for the green light
+  if ((race && !race.started && !race.done) || events.holding || match.holding) { player.prev.copy(player.pos); return; } // waiting for the green light
   if (ragdoll) { player.prev.copy(player.pos); stepCrash(keys); return; }
   if (vehicles.craft) {
     vehicles.step(DT, keys);
@@ -831,7 +1010,7 @@ function step(keys) {
   const hit = crowd.collide(player);
   if (hit) player.crash(hit === pack ? 'Sudar u gužvi' : 'Sudar sa skijašem');
   const mate = pack ? friends.shove(player, crew, clash) : friends.collide(player);
-  if (mate) player.crash(`Sudar: ${mate}`);
+  if (mate && !tag.on) player.crash(`Sudar: ${mate}`);
   const landed = Object.keys(tricks.grabs).filter((g) => +g !== player.grab && tricks.grabs[g] > 0.15).map((g) => GRABS[player.style][g]);
   tricks.step(DT, player);
   handleEvents(landed);
@@ -849,7 +1028,9 @@ function frame(dt) {
     if (player.onFoot && body.stamina < 1) keys.run = false;
     keys.camYaw = chase.yaw + chase.offYaw;
     if (ride) updateRide();
-    vehicles.update(dt); rescue.update(dt);
+    vehicles.update(dt); rescue.update(dt); missions.update(dt); updateFun(dt); secrets.update(dt); winter.update(dt); folk.update(dt, player.pos, events.known);
+    player.torch = events.lit; player.warm = winter.warming && !player.gesture; player.rockets = profile.winter.rockets;
+    crowd.guests = [...(race?.rival ? missions.people.filter((o) => o !== missions.standing[race.rival.g.n]) : missions.people), ...folk.list];
     while (acc >= DT) { step(keys); acc -= DT; }
     at.lerpVectors(player.prev, player.pos, acc / DT);
   } else at.copy(player.pos);
@@ -873,17 +1054,21 @@ function frame(dt) {
     portrait.side += ((edge > 0.85 ? 0 : edge) - portrait.side) * (1 - Math.exp(-7 * dt));
     chase.pose(at, a, portrait.far, portrait.height, portrait.side);
   }
-  atmosphere.hold(!playing ? (editor.open || panel.open ? 10.5 : 18.3) : panel.showroom && (atmosphere.state?.night > 0.3 || atmosphere.pose != null) ? 10.5 : null);
+  roomView(playing && panel.open && panel.kind === 'home' && player.inside); if (playing && panel.open && panel.kind === 'park') stripView();
+  atmosphere.hold(!playing ? (editor.open || panel.open ? 10.5 : 18.3) : panel.showroom && (atmosphere.state?.night > 0.3 || atmosphere.pose != null) ? 10.5 : winter.show?.year && clock.now() > winter.show.start - 75 && clock.now() < winter.show.start + winter.show.length + 8 ? 23.9 : null);
   crowd.update(dt, player);
   chase.cam.updateMatrixWorld(); chase.cam.getWorldDirection(forward);
   crowd.draw(dt, chase.cam.position, forward);
   if (warming) { if (!playing) warming = crowd.warm(5); else if (++warmed % 12 === 0) warming = crowd.warm(0); if (!warming) post.prepare(scene, chase.cam); }
+  { const { yeti: o } = secrets, { pos } = o.p; if (o.bubble && (o.bubble.t -= dt) <= 0) o.bubble = null; if (o.bubble && o.here && !player.inside) crowd.shouts.unshift({ text: o.bubble.text, d: 0, x: pos.x, y: pos.y + 2.95, z: pos.z }); }
   bubbles.forEach((b, i) => { const s = crowd.shouts[i]; if (s) { b.set(s.text, 'say'); b.at(s.x, s.y, s.z, chase.cam.position); } else b.hide(); });
   if (!playing && profile.nick && !pages.now && !panel.open) { nameTag.set(profile.nick); nameTag.at(at.x, rider.joints.head.y + 0.25, at.z, chase.cam.position); } else nameTag.hide();
   updateOnline(dt, performance.now()); drawVehicles(dt);
-  if (playing && !studio.open) film(dt);
-  trickEvents(); updateRace(dt); if (playing) { events.update(dt); updateDuel(dt); updateCareer(dt); } eventView.update(dt, playing && !race && !duels.on ? events.known : null, events.event ? -events.left : 0, events.score, chase.cam.position);
-  stopView.update(dt, chase.cam.position, playing && !race && !duels.on);
+  drawFun(dt); if (playing && !studio.open) film(dt);
+  trickEvents(); updateRace(dt); if (playing) { events.update(dt); updateDuel(dt); updateCareer(dt); } eventView.update(dt, playing && !race && !match.on ? events.known : null, events.event ? -events.left : 0, events.score, chase.cam.position);
+  secretView.update(dt, secrets, chase.cam.position, { pos: player.pos, on: playing && !player.inside });
+  missionView.update(dt, chase.cam.position, playing && !race && !match.on && !missions.job && !player.inside, missions.job?.bottles && !player.inside ? missions.job.bottles : 0, rider.joints);
+  stopView.update(dt, chase.cam.position, playing && !race && !match.on);
   if (playing) {
     player.sip = (sipping -= dt) > 0;
     body.step(dt, player, { running: input.held.has('ShiftLeft') || input.held.has('ShiftRight'), safe: stops.some((s) => s.kind !== 'shop' && Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 25) });
@@ -892,14 +1077,15 @@ function frame(dt) {
   }
   hud.life(body, profile, levelOf(profile.xp));
   hud.tricks(dt, tricks, player);
-  places.update(chase.cam.position);
+  places.update(chase.cam.position); homeView.update(chase.cam.position, homes, !!vehicles.rental?.own); updatePark(dt); parkView.update(chase.cam.position);
   if (playing) updateHints(dt);
   atmosphere.update(dt, clock.now(), at, chase.cam.position, effects);
+  winterView.update(dt, winter, [{ rider, p: player }, ...friends.list.filter((f) => f.here), ...folk.list], player, chase.cam.position);
   if (!studio.open) scenery.follow(at, chase.cam.position);
   if (playing) {
-    radar.update(dt, at, chase.yaw + chase.offYaw, player.yaw, player.speed, friends.list.filter((f) => f.here).map((f) => f.p.pos), race && !race.done ? race.gate : null, guide, race ? [] : duels.on ? duels.marks() : [...vehicles.marks(), ...rescue.marks(), ...events.marks()]);
-    if (guide.update(dt, player.pos, { riding: !!ride || vehicles.craft?.kind === 'taxi', hidden: !!race || duels.on || (!!vehicles.craft && above(player) > 6) }) === 'there' && !rescue.duty) { hud.message('STIGAO SI', 'cilj s karte', 'good'); sound.hit(0.5, 900); }
-    hud.show('goal', race ? '' : duels.on ? duels.text(touch.on ? 3 : 8) : (rescue.duty ? [rescue.text()] : [events.text(), guide.text(player.pos)]).filter(Boolean).join('\n'));
+    radar.update(dt, at, chase.yaw + chase.offYaw, player.yaw, player.speed, friends.list.filter((f) => f.here).map((f) => f.p.pos), race && !race.done ? race.gate : null, guide, race ? [] : match.on ? match.marks() : [...vehicles.marks(), ...rescue.marks(), ...missions.marks(), ...events.marks()]);
+    if (guide.update(dt, player.pos, { riding: !!ride || vehicles.craft?.kind === 'taxi', hidden: !!race || match.on || (!!vehicles.craft && above(player) > 6), by: vehicles.way }) === 'there' && !rescue.duty && !missions.job) { hud.message('STIGAO SI', 'cilj s karte', 'good'); sound.hit(0.5, 900); }
+    hud.show('goal', race ? '' : match.on ? match.text(touch.on ? 3 : 8) : (rescue.duty ? [rescue.text()] : missions.job ? [missions.text()] : [events.text(), guide.text(player.pos)]).filter(Boolean).join('\n'));
     radio.update(clock.now()); hud.show('clock', `${hourText(atmosphere.hour)} · ${weatherText(atmosphere.weather.kind, atmosphere.hour)}`);
   }
   interior.sort(friends.list, scene); interior.update(dt, atmosphere.state?.level ?? 1, atmosphere.weather.snow);
@@ -955,17 +1141,19 @@ function people(jump) {
 function pause(open, mouse = true) { // mouse: take it back when play goes on
   if (open === paused || (open && (!playing || panel.open || chat.open || bigMap.open || renting || studio.open))) return;
   paused = open; input.held.clear(); input.enabled = playing && !open; $('pause').hidden = !open; $('hud').classList.toggle('dim', open);
-  if (open) { document.exitPointerLock?.(); $('pauseNote').textContent = net.online ? 'Planina ide dalje i bez tebe.' : 'Planina te čeka.'; $('pauseQuit').hidden = !rescue.duty && !duels.on && (!race || race.done); $('pauseQuit').textContent = rescue.duty ? 'Završi smjenu' : duels.on ? 'Odustani od dvoboja' : 'Odustani od utrke'; pausePages.show(''); if (!touch.on) $('goOn').focus({ preventScroll: true }); } else if (mouse) input.lock(canvas);
+  $('pauseHome').hidden = !profile.home;
+  if (open) { document.exitPointerLock?.(); $('pauseNote').textContent = net.online ? 'Planina ide dalje i bez tebe.' : 'Planina te čeka.'; $('pauseQuit').hidden = !rescue.duty && !missions.job && !match.on && (!race || race.done); $('pauseQuit').textContent = rescue.duty ? 'Završi smjenu' : missions.job ? 'Prekini posao' : match.on ? (tag.on ? 'Odustani od lovica' : 'Odustani od dvoboja') : 'Odustani od utrke'; pausePages.show(''); if (!touch.on) $('goOn').focus({ preventScroll: true }); } else if (mouse) input.lock(canvas);
   if (!open && touch.on && playing) { takeScreen(); sound.rest(false); }
 }
 $('menuBack').addEventListener('click', () => pages.show(''));
 $('goOn').addEventListener('click', () => pause(false));
 $('pauseReplay').addEventListener('click', () => { pause(false, false); openStudio(); });
 $('pauseBag').addEventListener('click', () => { pause(false, false); openBag(); });
-$('pauseQuit').addEventListener('click', () => { pause(false); if (rescue.duty) rescue.end(); else if (duels.on) duels.leave('odustao si'); else quitRace('Utrka prekinuta.'); });
+$('pauseQuit').addEventListener('click', () => { pause(false); if (rescue.duty) rescue.end(); else if (missions.job) missions.quit(); else if (match.on) match.leave('odustao si'); else quitRace('Utrka prekinuta.'); });
 $('pauseBoard').addEventListener('click', () => { pause(false); showBoard(true); });
 $('pauseRun').addEventListener('click', () => { pause(false); if (race && !race.started) return; backOnTrack(); });
 $('pauseTop').addEventListener('click', () => { pause(false); toTop(); });
+$('pauseHome').addEventListener('click', () => { pause(false); toHome(); });
 $('pauseMap').addEventListener('click', () => { pause(false, false); bigMap.show(true); });
 $('toMenu').addEventListener('click', leaveMountain);
 $('menuBag').addEventListener('click', () => { pages.show(''); panel.show('bag'); });
@@ -981,8 +1169,8 @@ document.addEventListener('visibilitychange', () => {
 });
 function leaveMountain() {
   letSleep();
-  pause(false, false); document.exitPointerLock?.(); rescue.end(); quitRace(); showRent(false, false); vehicles.giveBack(); if (vehicles.craft) vehicles.out(); vehicles.taxi = null; vehicles.wait = 0; save(); showBoard(false); $('tune').hidden = $('keys').hidden = true;
-  playing = input.enabled = false; radio.tune(-1); net.disconnect(); bigMap.show(false); guide.set(null); toTop(true); hud.prompt('');
+  pause(false, false); document.exitPointerLock?.(); rescue.end(); quitRace(); showRent(false, false); homeDoor.show(null, false); vehicles.giveBack(); if (vehicles.craft) vehicles.out(); vehicles.taxi = null; vehicles.wait = 0; save(); showBoard(false); $('tune').hidden = $('keys').hidden = true;
+  fun.stop(); wheel.show(false); showAim(fun); playing = input.enabled = false; radio.tune(-1); net.disconnect(); bigMap.show(false); guide.set(null); toTop(true); hud.prompt('');
   $('hud').hidden = true; $('menu').hidden = false; pages.show(''); showWho();
 }
 
@@ -1032,10 +1220,10 @@ $('play').addEventListener('click', () => {
   chat.add('', touch.on ? 'Lijevi palac vozi, desni skače. Kontrole su u pauzi.' : 'H pokazuje kontrole, Esc je pauza.');
   if (touch.on) takeScreen();
   $('menu').hidden = true; $('hud').hidden = false;
-  tape.clear(); team.refresh(); playing = input.enabled = true; radio.tune(profile.radio); toTop(true); resume(); input.lock(canvas);
+  tape.clear(); team.refresh(); playing = input.enabled = true; radio.tune(profile.radio); toTop(true); if (profile.home?.start && toHome()) hud.message('TVOJA KOLIBA', plotOf(profile.home.area).mountain, 'good'); else resume(); input.lock(canvas);
 });
 showWho();
-$('loading').hidden = true; $('choice').hidden = false;
+$('loading').hidden = true; $('choice').hidden = false; setTimeout(prepare, 1200); setTimeout(function warm() { if (homeView.warm()) setTimeout(warm, 50); }, 2000);
 
 // Keeps the game smooth on any machine. Every sixty frames it looks at how long they took and moves one notch if needed.
 const pace = { frames: [], work: 0, wait: 4000, slow: 0, quick: 0, patience: 15, raised: false, drops: 0 };
@@ -1077,4 +1265,4 @@ renderer.setAnimationLoop((now) => { if (!studio.open) adaptResolution(now - las
 
 // Used by automated checks: advance the game without waiting for real time.
 applySettings();
-window.skiGame = { team, ghostView, get ghost() { return ghost; }, tape, studio, openStudio, sync, shadows, pace,  rescue, rescueView, helpHere, duels, career, startDuel, interior, effects, sound, leaveRoom, events, eventView, massCourses, enterRace, joinRace, get pack() { return pack; }, get racers() { return racers; }, post, setDetail(n) { detail = n; showDetail(); }, friends, net, vehicles, garage, touch, guide, bigMap, scenery, toTop, placed, THREE, pause, pages, pausePages, settings, get paused() { return paused; },  atmosphere, radar, radio,  panel, body, accounts, goIn, openBag, gain,  tricks, records, get race() { return race; }, get invite() { return invite; }, net, friends, chat, crowd, scene, profile, editor, player, rider, chase, input, renderer, frame, clock, boardLift, toggleGear, get ride() { return ride; }, get ragdoll() { return ragdoll; } };
+window.skiGame = { winter, folk, winterView, secrets, secretView, parks, parkView, parkRun, toPark, homes, homeView, homeDoor, toHome, records, fun, funView, tag, wheel, match, team, ghostView, get ghost() { return ghost; }, tape, studio, openStudio, sync, shadows, pace,  rescue, rescueView, missions, missionView, givers, helpHere, duels, career, startDuel, interior, effects, sound, leaveRoom, events, eventView, massCourses, enterRace, joinRace, get pack() { return pack; }, get racers() { return racers; }, post, setDetail(n) { detail = n; showDetail(); }, friends, net, vehicles, garage, touch, guide, bigMap, scenery, toTop, placed, THREE, pause, pages, pausePages, settings, get paused() { return paused; },  atmosphere, radar, radio,  panel, body, accounts, goIn, openBag, gain,  tricks, records, get race() { return race; }, get invite() { return invite; }, net, friends, chat, crowd, scene, profile, editor, player, rider, chase, input, renderer, frame, clock, boardLift, toggleGear, get ride() { return ride; }, get ragdoll() { return ragdoll; } };

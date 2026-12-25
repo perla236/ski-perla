@@ -219,11 +219,47 @@ function natureParts() {
   return { near: firNear(), far: firFar(), fir: firMaterial(), rock: [6, 3, 1].map(boulder), stone: painted(), shade: treeShade() };
 }
 
+/** One jump, pipe, rail or log. sheet(f, rows, mat) takes surfaces in world places, solid(f, geometry, lift) things that lie along the feature. */
+export function shapeFeature(f, mats, sheet, solid) {
+  if (f.kind === 'log' || f.kind === 'logjam') { solid(f, logParts(f), f.H - f.H * 0.55); return; }
+  if (f.kind === 'rail' || f.kind === 'box') { solid(f, railParts(f), f.H); return; }
+  if (f.kind === 'moguls') { const at = (s, w) => { const p = f.toWorld(s, w); return [p.x, f.height(p.x, p.z) + 0.03, p.z]; }; sheet(f, [...Array(101).keys()].map((i) => [...Array(25).keys()].map((j) => at(i * 0.7, (j / 24 - 0.5) * f.W))), mats.snow); return; }
+  const W = f.W / 2, paint = f.kind === 'lip' ? null : f.kind === 'kicker' ? mats.blue : mats.pink, snow = f.kind === 'lip' ? mats.wild : mats.snow;
+  // ref picks the side of an edge to sample, see Feature.height.
+  const pt = (s, w, lift = 0.04, ref) => { const p = f.toWorld(s, w); return [p.x, f.height(p.x, p.z, ref) + lift, p.z]; };
+  const foot = (s, w) => { const p = f.toWorld(s, w); return [p.x, getTerrainHeight(p.x, p.z) - 0.5, p.z]; };
+  const range = (a, b, n) => [...Array(n + 1).keys()].map((i) => a + ((b - a) * i) / n);
+  const cross = f.kind === 'pipe' ? [-W, -PIPE.deck, -PIPE.lip, ...range(-PIPE.lip, -PIPE.floor, 6).slice(1), ...range(-PIPE.floor, PIPE.floor, 2).slice(1), ...range(PIPE.floor, PIPE.lip, 6).slice(1), PIPE.deck, W] : range(-W, W, 2);
+  const parts = f.up ? [[0, f.up, 10], [f.up, f.up + f.flat, 3], [f.up + f.flat, f.L, 5]] : [[0, f.L, f.kind === 'pipe' ? 84 : 10]];
+  for (const [a, b, n] of parts) {
+    const mid = (a + b) / 2, rows = range(a, b, n);
+    sheet(f, rows.map((s) => cross.map((w) => pt(s, w, 0.05, f.up ? { s: mid, w } : undefined))), snow);
+    if (f.kind === 'pipe') continue;
+    for (const w of [-W, W]) {
+      sheet(f, rows.map((s) => [pt(s, w, 0.05, { s: f.up ? mid : s, w }), foot(s, w)]), snow);
+      if (paint) sheet(f, rows.map((s) => [pt(s, w, 0.08, { s: f.up ? mid : s, w }), pt(s, w * 0.93, 0.08, { s: f.up ? mid : s, w })]), paint);
+    }
+  }
+  if (f.kind === 'pipe') {
+    for (const w of [-PIPE.lip - 0.25, PIPE.lip + 0.25]) sheet(f, range(14, f.L - 10, 60).map((s) => [pt(s, w - 0.18, 0.09), pt(s, w + 0.18, 0.09)]), paint);
+    return;
+  }
+  const lip = f.up || f.L, ref = { s: lip - 0.1, w: 0 };
+  sheet(f, [cross.map((w) => pt(lip, w, 0.05, ref)), cross.map((w) => foot(lip, w))], snow);
+  if (!paint) return;
+  sheet(f, [cross.map((w) => pt(lip - 0.5, w, 0.09, ref)), cross.map((w) => pt(lip - 0.05, w, 0.09, ref))], paint);
+  for (const w of [-W * 1.2, W * 1.2]) {
+    const b = foot(lip, w), t = [b[0], b[1] + 3.6 + f.H * 0.5, b[2]];
+    sheet(f, [[b, [b[0] + 0.1, b[1], b[2]]], [t, [t[0] + 0.1, t[1], t[2]]]], paint);
+    sheet(f, [[t, [t[0], t[1] - 0.8, t[2]]], [[t[0] + 1.1, t[1] - 0.4, t[2]], [t[0] + 1.1, t[1] - 0.4, t[2]]]], mats.flag);
+  }
+}
+
 /** Snow and wood shapes drawn from the same height functions the physics uses. */
 function buildFeatures(scene) {
   const mats = {
-    snow: snowMaterial(true, { color: 0xeaf1fb, side: THREE.DoubleSide }),
-    wild: snowMaterial(true, { color: 0xf6f8fc, side: THREE.DoubleSide }),
+    snow: snowMaterial(true, { color: 0xeaf1fb, side: THREE.DoubleSide }, true),
+    wild: snowMaterial(true, { color: 0xf6f8fc, side: THREE.DoubleSide }, true),
     blue: new THREE.MeshBasicMaterial({ color: 0x1557ff, side: THREE.DoubleSide }),
     pink: new THREE.MeshBasicMaterial({ color: 0xff3d8f, side: THREE.DoubleSide }),
     flag: new THREE.MeshLambertMaterial({ color: 0xff3d7f, side: THREE.DoubleSide }),
@@ -238,40 +274,7 @@ function buildFeatures(scene) {
     for (const r of rows) for (const p of r) v.push(...p);
     for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = first + i * n + j; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
   };
-  for (const f of features) {
-    if (f.kind === 'log' || f.kind === 'logjam') { buildLog(scene, f, mats.painted); continue; }
-    if (f.kind === 'rail' || f.kind === 'box') { buildRail(scene, f, mats.painted); continue; }
-    if (f.kind === 'moguls') { const at = (s, w) => { const p = f.toWorld(s, w); return [p.x, f.height(p.x, p.z) + 0.03, p.z]; }; sheet(f, [...Array(101).keys()].map((i) => [...Array(25).keys()].map((j) => at(i * 0.7, (j / 24 - 0.5) * f.W))), mats.snow); continue; }
-    const W = f.W / 2, paint = f.kind === 'lip' ? null : f.kind === 'kicker' ? mats.blue : mats.pink, snow = f.kind === 'lip' ? mats.wild : mats.snow;
-    // ref picks the side of an edge to sample, see Feature.height.
-    const pt = (s, w, lift = 0.04, ref) => { const p = f.toWorld(s, w); return [p.x, f.height(p.x, p.z, ref) + lift, p.z]; };
-    const foot = (s, w) => { const p = f.toWorld(s, w); return [p.x, getTerrainHeight(p.x, p.z) - 0.5, p.z]; };
-    const range = (a, b, n) => [...Array(n + 1).keys()].map((i) => a + ((b - a) * i) / n);
-    const cross = f.kind === 'pipe' ? [-W, -PIPE.deck, -PIPE.lip, ...range(-PIPE.lip, -PIPE.floor, 6).slice(1), ...range(-PIPE.floor, PIPE.floor, 2).slice(1), ...range(PIPE.floor, PIPE.lip, 6).slice(1), PIPE.deck, W] : range(-W, W, 2);
-    const parts = f.up ? [[0, f.up, 10], [f.up, f.up + f.flat, 3], [f.up + f.flat, f.L, 5]] : [[0, f.L, f.kind === 'pipe' ? 84 : 10]];
-    for (const [a, b, n] of parts) {
-      const mid = (a + b) / 2, rows = range(a, b, n);
-      sheet(f, rows.map((s) => cross.map((w) => pt(s, w, 0.05, f.up ? { s: mid, w } : undefined))), snow);
-      if (f.kind === 'pipe') continue;
-      for (const w of [-W, W]) {
-        sheet(f, rows.map((s) => [pt(s, w, 0.05, { s: f.up ? mid : s, w }), foot(s, w)]), snow);
-        if (paint) sheet(f, rows.map((s) => [pt(s, w, 0.08, { s: f.up ? mid : s, w }), pt(s, w * 0.93, 0.08, { s: f.up ? mid : s, w })]), paint);
-      }
-    }
-    if (f.kind === 'pipe') {
-      for (const w of [-PIPE.lip - 0.25, PIPE.lip + 0.25]) sheet(f, range(14, f.L - 10, 60).map((s) => [pt(s, w - 0.18, 0.09), pt(s, w + 0.18, 0.09)]), paint);
-      continue;
-    }
-    const lip = f.up || f.L, ref = { s: lip - 0.1, w: 0 };
-    sheet(f, [cross.map((w) => pt(lip, w, 0.05, ref)), cross.map((w) => foot(lip, w))], snow);
-    if (!paint) continue;
-    sheet(f, [cross.map((w) => pt(lip - 0.5, w, 0.09, ref)), cross.map((w) => pt(lip - 0.05, w, 0.09, ref))], paint);
-    for (const w of [-W * 1.2, W * 1.2]) {
-      const b = foot(lip, w), t = [b[0], b[1] + 3.6 + f.H * 0.5, b[2]];
-      sheet(f, [[b, [b[0] + 0.1, b[1], b[2]]], [t, [t[0] + 0.1, t[1], t[2]]]], paint);
-      sheet(f, [[t, [t[0], t[1] - 0.8, t[2]]], [[t[0] + 1.1, t[1] - 0.4, t[2]], [t[0] + 1.1, t[1] - 0.4, t[2]]]], mats.flag);
-    }
-  }
+  for (const f of features) shapeFeature(f, mats, sheet, (f, geo, lift) => { const m = laid(f, geo, mats.painted, lift); addCullable(scene, m, f.x, f.z, NATURE_RANGE); });
   for (const b of batches.values()) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.v, 3));
@@ -283,34 +286,33 @@ function buildFeatures(scene) {
 }
 
 /** Group laid along a feature, tilted to the snow, with its local z running along it. */
-function along(scene, f, geo, mat, lift) {
+export function laid(f, geo, mat, lift) {
   const a = f.toWorld(0, 0), b = f.toWorld(f.L, 0), m = new THREE.Mesh(geo, mat);
   const ya = getTerrainHeight(a.x, a.z), yb = getTerrainHeight(b.x, b.z);
   m.position.set((a.x + b.x) / 2, (ya + yb) / 2 + lift, (a.z + b.z) / 2);
   m.lookAt(b.x, yb + lift, b.z);
-  m.castShadow = m.receiveShadow = true;
-  addCullable(scene, m, f.x, f.z, NATURE_RANGE);
+  m.castShadow = m.receiveShadow = true; return m;
 }
 
-function buildLog(scene, f, mat) {
+function logParts(f) {
   const r = f.H * 0.55, parts = [
     [new THREE.CylinderGeometry(r * 0.85, r, f.L, 14).rotateX(Math.PI / 2), 0x6b4529],
     [pillow(r * 1.2, 0.16, f.L * 0.92).translate(0, r * 0.92, 0), 0xf4f9ff],
   ];
   for (const [z, side] of [[-0.3, 1], [0.1, -1], [0.33, 1]]) parts.push([new THREE.CylinderGeometry(0.05, 0.09, 0.8, 5).rotateZ(side * -1.1).translate(side * (r + 0.25), r * 0.4, z * f.L), 0x5b3a24]);
-  along(scene, f, merge(parts), mat, f.H - r);
+  return merge(parts);
 }
 
-function buildRail(scene, f, mat) {
+function railParts(f) {
   const box = f.kind === 'box', parts = [], L = f.L;
-  if (box) parts.push([new THREE.BoxGeometry(f.W, 0.44, L - 0.8).translate(0, -0.24, 0.3), 0x7a3fd1], [new THREE.BoxGeometry(f.W * 0.86, 0.06, L - 0.8).translate(0, 0, 0.3), 0xf4f4fa],
+  if (box) parts.push([new THREE.BoxGeometry(f.W, 0.44, L - 0.8).translate(0, -0.24, 0.3), f.tint ?? 0x7a3fd1], [new THREE.BoxGeometry(f.W * 0.86, 0.06, L - 0.8).translate(0, 0, 0.3), 0xf4f4fa],
     [new THREE.BoxGeometry(0.08, 0.1, L - 0.8).translate(f.W / 2, 0, 0.3), 0xffc531], [new THREE.BoxGeometry(0.08, 0.1, L - 0.8).translate(-f.W / 2, 0, 0.3), 0xffc531]);
   else {
-    parts.push([new THREE.CylinderGeometry(0.08, 0.08, L - 0.8, 14).rotateX(Math.PI / 2).translate(0, -0.05, 0.3), 0xffc531]);
+    parts.push([new THREE.CylinderGeometry(0.08, 0.08, L - 0.8, 14).rotateX(Math.PI / 2).translate(0, -0.05, 0.3), f.tint ?? 0xffc531]);
     for (let i = 0; i <= 3; i++) parts.push([new THREE.BoxGeometry(0.5, 0.07, 0.07).translate(0, -0.45, -L / 2 + 1 + ((L - 1.4) * i) / 3), 0x596078], [new THREE.BoxGeometry(0.07, 0.45, 0.07).translate(0, -0.25, -L / 2 + 1 + ((L - 1.4) * i) / 3), 0x596078]);
   }
   parts.push([new THREE.BoxGeometry(f.W + 0.3, 0.12, 1.3).rotateX(-0.39).translate(0, -0.3, -L / 2 + 0.6), 0xdcebff, SNOW]);
-  along(scene, f, merge(parts), mat, f.H);
+  return merge(parts);
 }
 
 function buildMarkers(scene) {

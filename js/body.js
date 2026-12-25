@@ -30,13 +30,14 @@ export class Body {
   /** Damage of a fall; steadier gear softens it, a bare head does not help. */
   hurt({ reason, speed = 0 }, hold = 0, helmet = true) {
     let n = 6;
+    if (reason.startsWith('Pogodila te gruda')) return this.lose(3);
     if (reason.startsWith('Udarac')) n = 8 + 2 * Math.max(0, speed - 6);
     else if (/doskok|visine/.test(reason)) n = 6 + 0.5 * speed;
     else if (reason.startsWith('Sudar')) n = 8;
     n = Math.round(clamp(n, 0, 75) * (1 - clamp(hold, 0, 60) / 100) * (helmet ? 1 : 1.2));
-    this.hp = Math.max(0, this.hp - n);
-    return n;
+    return this.lose(n);
   }
+  lose(n) { this.hp = Math.max(0, this.hp - n); return n; }
   eat(d) {
     this.hp = Math.min(this.max.hp, this.hp + d.hp); this.stamina = Math.min(this.max.stamina, this.stamina + d.stamina);
     this.drunk = d.cure === true ? 0 : clamp(this.drunk + (d.alc || 0) - (d.cure || 0), 0, 100);

@@ -1,4 +1,5 @@
 // Renting, driving, riding along and the heli taxi: who sits in what, and when it ends.
+import { garageAt } from './homes.js';
 import * as THREE from '../vendor/three.module.js';
 import { WORLD, clamp, surfaceHeight, surfaceNormal, contact } from './world.js';
 import { KINDS, hostSeat, guestSeat, refund, above, stepSled, stepHeli, flyTo, landing, beside, standAt } from './craft.js';
@@ -56,7 +57,7 @@ export class Vehicles {
   lend(kind, at) { this.giveBack(); this.rental = { kind, left: Infinity, duty: true, at: null }; this.sit(kind, at.x, at.z, at.yaw); }
   takeBack() { if (!this.rental?.duty) return; if (this.driving && this.craft.kind === 'heli' && above(this.player) > 1) { Object.assign(this.rental, { duty: false, left: 0.01, warned: true }); return; } this.rental = null; if (this.driving) this.out(); }
   extend() {
-    if (this.rental?.duty) return;
+    if (this.rental?.duty || this.rental?.own) return;
     const { rental: r, profile } = this, k = KINDS[r.kind];
     if (profile.money < k.price) { this.message('NEMAŠ DOVOLJNO', `produženje stoji ${k.price} €`, 'bad'); return; }
     profile.money -= k.price; r.left += k.time; r.warned = false; this.save(); this.message('PRODUŽENO', `još ${time(r.left)} · −${k.price} €`, 'good');
@@ -122,6 +123,8 @@ export class Vehicles {
     if (t?.state === 'waiting' && near(t.cab.pos, 'taxi')) return { text: `heli taxi, ${t.name}`, go: () => { t.state = 'boarded'; t.left = this.friends.list.some((f) => f.here && f.p.pos.distanceTo(p.pos) < 40) ? 10 : 2.5; this.sit('taxi', t.cab.pos.x, t.cab.pos.z, t.cab.yaw); } };
     const r = this.rental;
     if (r?.at && near(r.at.pos, r.kind)) return { text: KINDS[r.kind].name.toLowerCase(), go: () => { const { pos, yaw } = r.at; r.at = null; this.sit(r.kind, pos.x, pos.z, yaw); } };
+    const home = !r?.own && !r?.duty && garageAt(this.profile.home, p.pos.x, p.pos.z);
+    if (home) return { text: 'tvoje sanjke', go: () => { this.giveBack(); this.rental = { kind: 'sled', left: Infinity, own: true, at: null }; this.sit('sled', home.sled.x, home.sled.z, home.sled.yaw); this.message('TVOJE SANJKE', 'bez najma i bez sata', 'good'); } };
     const f = this.lift();
     if (f) return { text: `suvozač, vozi ${f.peer.nick}`, go: () => { const { kind } = f.p.craft; this.sit(kind, f.p.pos.x, f.p.pos.z, f.p.yaw, { host: f.num }); this.host = f; this.lost = 0; this.player.craft.seat = guestSeat(kind, 0); } };
     return null;
@@ -141,7 +144,7 @@ export class Vehicles {
     if (c.kind === 'taxi') { if (this.taxi.state === 'flying' && flyTo(p, dt, this.taxi.to)) this.arrived = true; else if (this.taxi.state !== 'flying') p.prev.copy(p.pos); return; }
     this.steer = keys.steer;
     if (c.kind === 'sled') stepSled(p, dt, c.race || r?.left > 0 ? keys : { steer: keys.steer, fwd: false, back: true });
-    else if (r?.left > 0) stepHeli(p, dt, keys);
+    else if (c.race || r?.left > 0) stepHeli(p, dt, keys);
     else if (r) { r.end ??= landing(p.pos.x, p.pos.z, { reach: 600 }) || { x: p.pos.x, z: p.pos.z }; if (flyTo(p, dt, r.end)) r.done = true; }
   }
   update(dt) {
@@ -200,7 +203,9 @@ export class Vehicles {
     return out;
   }
   /** My own vehicles for the maps. */
+  /** How the arrows should lead: on duty always for the vehicle, also while you stand beside it. */
+  get way() { const kind = this.rental?.duty ? this.rental.kind : this.driving ? this.craft.kind : ''; return kind === 'sled' || kind === 'heli' ? kind : 'ski'; }
   marks() { const r = this.rental, t = this.taxi, o = []; if (r?.at) o.push({ x: r.at.pos.x, z: r.at.pos.z, name: 'tvoje vozilo' }); if (t?.state === 'waiting') o.push({ x: t.cab.pos.x, z: t.cab.pos.z, name: 'heli taxi' }); return o; }
   /** Line for the screen, or null. */
-  text() { const c = this.craft; if (!c) return null; return KINDS[c.kind].short + (this.host ? ` · ${this.host.peer.nick}` : c.kind === 'taxi' || c.race ? '' : this.rental?.duty ? ' · SKI POMOĆ' : ` · ${time(Math.max(0, this.rental?.left || 0))}`); }
+  text() { const c = this.craft; if (!c) return null; return KINDS[c.kind].short + (this.host ? ` · ${this.host.peer.nick}` : c.kind === 'taxi' || c.race ? '' : this.rental?.duty ? ' · SKI POMOĆ' : this.rental?.own ? '' : ` · ${time(Math.max(0, this.rental?.left || 0))}`); }
 }

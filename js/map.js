@@ -3,12 +3,17 @@ import * as THREE from '../vendor/three.module.js';
 import { WORLD, runs, forestDensity, combedDist, getTerrainHeight, surfaceHeight, surfaceNormal, smoothstep, nearestRun, clamp, offPiste } from './world.js';
 import { VALLEY, LAKE, WILDS } from './areas.js';
 import { buildings, stops, STREET } from './places.js';
+import { markets } from './winter.js';
 import { lifts, liftWord } from './lifts.js';
 import { courses } from './races.js';
+import { KIND } from './special.js';
 import { massCourses } from './mass.js';
 import { stands } from './craft.js';
 import { helps, clinics } from './firstaid.js';
-import { findRoute, peaks } from './route.js';
+import { plots } from './homes.js';
+import { stripOf } from './parks.js';
+import { givers, NAMES } from './missions.js';
+import { blocked, findRoute, peaks } from './route.js';
 
 export const PX = 0.4; // map pixels per metre
 const RUN = { green: '#2fd873', blue: '#3d7bff', red: '#ff3b47', black: '#15161c' };
@@ -50,20 +55,28 @@ export function mapPicture() {
   return c;
 }
 
-const ICON = { shop: ['#19e0ff', '€'], food: ['#ff9d2e', 'cup'], clinic: ['#ff4b4b', '+'], lift: ['#f4f4f4', '↑'], race: ['#ff4f9a', 'flag'], mass: ['#ffc531', 'flag'], rent: ['#b06bff', 'H'], rescue: ['#ffffff', '+'] };
+const ICON = { home: ['#7dff6b', 'house'], park: ['#ff4f9a', 'ramp'], shop: ['#19e0ff', '€'], food: ['#ff9d2e', 'cup'], clinic: ['#ff4b4b', '+'], lift: ['#f4f4f4', '↑'], race: ['#ff4f9a', 'flag'], 'race-sled': ['#b06bff', 'flag'], 'race-heli': ['#ffe28a', 'flag'], 'race-free': ['#7fd6a0', 'flag'], 'race-jump': ['#19e0ff', 'flag'], mass: ['#ffc531', 'flag'], rent: ['#b06bff', 'H'], rescue: ['#ffffff', '+'], job: ['#ffc531', '!'], cave: ['#c9b8ff', 'cave'], legend: ['#ff7a1a', 'ramp'], bell: ['#ffd84a', 'bell'], market: ['#ff5a4a', 'fir'] };
 /** Marker at the origin of a 2D context. */
 export function drawIcon(g, kind) {
   const [color, sign] = ICON[kind];
   g.fillStyle = color; g.strokeStyle = '#0c0e1d'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#0c0e1d';
   if (sign === 'cup') { g.fillRect(-3.5, -3, 5, 6); g.strokeRect(1.5, -1.6, 2, 3); }
+  else if (sign === 'house') { g.beginPath(); g.moveTo(-4.6, -0.4); g.lineTo(0, -4.6); g.lineTo(4.6, -0.4); g.fill(); g.fillRect(-3, -0.4, 6, 4); }
+  else if (sign === 'ramp') { g.beginPath(); g.moveTo(-5, 3.4); g.quadraticCurveTo(2, 3, 4, -4); g.lineTo(4, 3.4); g.fill(); }
+  else if (sign === 'cave') { g.beginPath(); g.moveTo(-3.6, 3.6); g.lineTo(-3.6, 0); g.arc(0, 0, 3.6, Math.PI, 0); g.lineTo(3.6, 3.6); g.fill(); }
+  else if (sign === 'bell') { g.beginPath(); g.moveTo(-3.8, 2.4); g.quadraticCurveTo(-2.4, 1, -2.2, -1.4); g.quadraticCurveTo(0, -5.4, 2.2, -1.4); g.quadraticCurveTo(2.4, 1, 3.8, 2.4); g.fill(); g.beginPath(); g.arc(0, 3.3, 1.2, 0, 7); g.fill(); }
+  else if (sign === 'fir') { for (const [y, w] of [[-4.8, 2.4], [-2.6, 3.4], [-0.2, 4.4]]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 3.6); g.lineTo(-w, y + 3.6); g.fill(); } g.fillRect(-0.8, 3, 1.6, 2); }
   else if (sign === 'flag') { g.fillRect(-3, -4, 1.4, 8); g.beginPath(); g.moveTo(-2, -4); g.lineTo(4, -1.8); g.lineTo(-2, 0.4); g.fill(); }
   else { g.font = 'bold 11px Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sign, 0, 0.5); }
 }
 export const places = [
   ...[...stops, ...stands, ...helps].map((s) => ({ x: s.x, z: s.z, kind: s.kind, name: s.name })),
+  ...plots.map((p) => ({ x: p.door.x, z: p.door.z, kind: 'home', name: `Koliba, ${p.mountain}` })), ...plots.map((p) => ({ x: stripOf(p.area).gate.x, z: stripOf(p.area).gate.z, kind: 'park', name: `Snowpark kraj kolibe, ${p.mountain}` })),
   ...lifts.flatMap((l) => [{ x: l.load.x, z: l.load.z, kind: 'lift', name: `${liftWord(l, 1)} ${l.name}` }, ...(l.back ? [{ x: l.back.load.x, z: l.back.load.z, kind: 'lift', name: `Gondola ${l.name}` }] : [])]),
-  ...courses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'race', name: c.name })),
+  ...courses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: c.kind ? 'race-' + c.kind : 'race', name: c.kind ? `${c.name}, ${KIND[c.kind].name.toLowerCase()}` : c.name })),
   ...massCourses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'mass', name: c.name })),
+  ...markets.map((m) => ({ x: m.arch.x, z: m.arch.z, kind: 'market', name: `Božićni sajam, ${m.mountain}` })),
+  ...givers.map((g) => ({ x: g.x, z: g.z, kind: 'job', name: `${g.name}, ${NAMES[g.kind]}` })),
 ];
 export const metres = (d) => (d >= 995 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d / 10) * 10} m`);
 
@@ -73,21 +86,26 @@ export class Guide {
     const shape = new THREE.Shape([[0, 1.5], [1.25, 0], [1.25, -0.95], [0, 0.55], [-1.25, -0.95], [-1.25, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
     this.mesh = new THREE.InstancedMesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffb300, side: THREE.DoubleSide, transparent: true, opacity: 0.92, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 16);
     this.mesh.frustumCulled = false; this.mesh.visible = false; scene?.add(this.mesh);
-    this.goal = null; this.route = null; this.wait = 0; this.flow = 0;
+    this.goal = null; this.route = null; this.wait = 0; this.flow = 0; this.by = 'ski';
   }
   set(goal) { this.goal = goal; this.route = null; this.wait = 0; this.mesh.visible = false; }
   /** Returns 'there' on arrival. */
-  update(dt, p, { riding = false, hidden = false } = {}) {
+  update(dt, p, { riding = false, hidden = false, by = 'ski' } = {}) {
+    if (by !== this.by) { this.by = by; this.route = null; this.wait = 0; } // other ways lead there now
     if (!this.goal) return '';
     this.wait -= dt; this.flow = (this.flow + dt * 5) % 9;
     const left = Math.hypot(this.goal.x - p.x, this.goal.z - p.z);
     if (left < 14 && !riding) { this.set(null); return 'there'; }
     if (riding) { this.mesh.visible = false; this.route = null; this.wait = 0.3; return ''; }
     const at = this.route && this.along(p);
-    if ((!at || at.off > 40) && this.wait <= 0) { this.route = findRoute(p, this.goal); this.leg = 0; this.wait = 1.5; }
+    // Setting off beside a house, a snowmobile may come round its other side.
+    const shut = at && this.by === 'sled' && !at.leg && this.wait <= 0 && (this.wait = 1.5) && blocked(p, this.route.points[1]);
+    if (shut || ((!at || at.off > 40) && this.wait <= 0)) { this.find(p); this.wait = 1.5; }
     this.draw(p, hidden);
     return '';
   }
+  /** The way from here, at once. */
+  find(p) { this.route = findRoute(p, this.goal, this.by); this.leg = 0; }
   /** Closest spot on the part of the way right ahead. */
   along(p) {
     const { points } = this.route; let best = { off: Infinity, leg: 0, t: 0 }, walked = 0;
@@ -159,7 +177,7 @@ export class BigMap {
   /** Arrows to the closest place that patches you up and gives you work. */
   help() {
     const me = this.me(), s = [...helps, ...clinics()].reduce((a, b) => (Math.hypot(a.x - me.x, a.z - me.z) < Math.hypot(b.x - me.x, b.z - me.z) ? a : b));
-    this.guide.set({ x: s.x, z: s.z, name: s.name }); this.guide.route = findRoute(me, this.guide.goal); this.guide.leg = 0; this.x = (s.x + me.x) / 2; this.z = (s.z + me.z) / 2; this.keep(); this.draw();
+    this.guide.set({ x: s.x, z: s.z, name: s.name }); this.guide.find(me); this.x = (s.x + me.x) / 2; this.z = (s.z + me.z) / 2; this.keep(); this.draw();
   }
   taxi() { const { goal } = this.guide, no = goal ? this.callTaxi(goal) : 'Prvo klikni kamo taxi da te odvede.'; if (no) $('mapNote').textContent = no; else this.show(false); }
   zoom(k, px = this.canvas.clientWidth / 2, py = this.canvas.clientHeight / 2) {
@@ -185,7 +203,7 @@ export class BigMap {
       this.guide.set({ x, z, name: r.dist < 12 / this.scale ? r.run.name : offPiste(x, z) > 40 && wild ? wild.name : 'oznaka' });
     }
     // Shown at once, before the way is followed.
-    const me = this.me(); this.guide.route = findRoute(me, this.guide.goal); this.guide.leg = 0; this.draw();
+    this.guide.find(this.me()); this.draw();
   }
   draw() {
     const c = this.canvas, d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, { g, scale } = this;
@@ -203,7 +221,7 @@ export class BigMap {
     const wide = scale > 0.27;
     if (wide) for (const r of runs) { const p = r.at((r.z0 * 0.55 + r.z1 * 0.45)); text(p, 0, r.name, 12, r.level === 'black' ? '#d9deea' : r.level === 'red' ? '#ffb3b8' : r.level === 'blue' ? '#bcd0ff' : '#b6ffd3'); }
     for (const p of places) {
-      if (!wide && p.kind !== 'lift' && p.kind !== 'race' && p.kind !== 'mass' && scale < 0.16) continue;
+      if (!wide && p.kind !== 'lift' && !p.kind.startsWith('race') && p.kind !== 'mass' && p.kind !== 'job' && scale < 0.16) continue;
       const [x, y] = this.screen(p); if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
       g.save(); g.translate(x, y); if (scale < 0.16) g.scale(0.7, 0.7); drawIcon(g, p.kind); g.restore();
       if (scale > 0.5) text(p, 15, p.name.toUpperCase(), 11);

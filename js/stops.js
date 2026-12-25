@@ -3,9 +3,12 @@ import * as THREE from '../vendor/three.module.js';
 import { stops as doors } from './places.js';
 import { stands } from './craft.js';
 import { helps } from './firstaid.js';
-const stops = [...doors, ...stands, ...helps];
+import { plots } from './homes.js';
+import { STRIPS } from './world.js';
+import './parks.js';
+const stops = [...doors, ...stands, ...helps, ...plots.map((p) => ({ ...p.door, kind: 'home' })), ...STRIPS.flatMap((q) => [{ ...q.gate, kind: 'park' }, { ...q.end, kind: 'park' }])];
 
-const COLOR = { shop: 0x19e0ff, food: 0xff9d2e, clinic: 0xff4b4b, rent: 0xb06bff, rescue: 0xffffff };
+const COLOR = { shop: 0x19e0ff, food: 0xff9d2e, clinic: 0xff4b4b, rent: 0xb06bff, rescue: 0xffffff, home: 0x7dff6b, park: 0xff4f9a };
 export class StopView {
   constructor(scene) {
     const ring = new THREE.CylinderGeometry(1.5, 1.5, 0.9, 20, 1, true), mats = Object.fromEntries(Object.entries(COLOR).map(([k, color]) => [k, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })]));

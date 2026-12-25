@@ -26,14 +26,14 @@ export class Hud {
   toggleTune() { $('tune').hidden = !$('tune').hidden; return !$('tune').hidden; }
 
   zone(z) {
-    $('zoneName').textContent = z.name; $('zoneNote').textContent = z.note;
+    $('zoneName').textContent = z.name; $('zoneNote').toggleAttribute('translate', false); if (z.nick) $('zoneNote').setAttribute('translate', 'no'); $('zoneNote').textContent = z.nick || z.note;
     $('zone').style.setProperty('--zone', z.color === 0x15161c ? '#ffffff' : '#' + z.color.toString(16).padStart(6, '0'));
     $('zone').className = 'on'; this.zoneTimer = 4;
   }
 
   /** Context hint such as "E: žičara". Empty hides it. */
   prompt(text) {
-    if (this.thumbs) text = text.replace(/^([EGV]): (.)/, (_, k, c) => { this.tap = 'Key' + k; return c.toUpperCase(); }); // on a phone the hint itself is the button
+    if (this.thumbs) text = text.replace(/^([EGVQ]): (.)/, (_, k, c) => { this.tap = 'Key' + k; return c.toUpperCase(); }); // on a phone the hint itself is the button
     if (text === this.hint) return;
     this.hint = text; $('prompt').textContent = text; $('prompt').hidden = !text;
   }
@@ -55,7 +55,7 @@ export class Hud {
   life(body, profile, level) {
     for (const k of ['hp', 'stamina']) { const n = Math.ceil((body[k] / body.max[k]) * 100); if (this[k] !== n) { this[k] = n; $(k + 'Bar').style.width = n + '%'; $(k + 'Bar').parentElement.classList.toggle('low', n < 25); } }
     this.show('money', nice(profile.money) + ' €'); this.show('level', `RAZINA ${level}`);
-    this.show('bonus', [body.bonus && `${body.bonus.name} ${Math.ceil(body.bonus.left)} s`, body.drunk > 0.5 && `${stageOf(body.drunk)} ${promille(body.drunk)} ‰`].filter(Boolean).join(' · '));
+    this.show('bonus', [body.bonus && `${body.bonus.name} ${Math.ceil(body.bonus.left)} s`, body.cheer && `Živjeli ${Math.ceil(body.cheer.left)} s`, body.drunk > 0.5 && `${stageOf(body.drunk)} ${promille(body.drunk)} ‰`].filter(Boolean).join(' · '));
   }
   comboEnd(points, names, kind) { this.show('comboNames', names); this.show('comboPoints', points); $('combo').className = 'on ' + kind; this.comboTime = 1.8; }
   show(id, text) { if ((this.texts ??= {})[id] !== text) { this.texts[id] = text; $(id).textContent = text; } }

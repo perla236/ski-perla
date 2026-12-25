@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { runById, kickers, getTerrainHeight, features } from './world.js';
 import { Label } from './labels.js';
+import { KIND, special } from './special.js';
 
 export const PENALTY = 2;   // seconds for a missed gate
 export const HALF = 5.5;    // half the width of a gate
@@ -25,10 +26,16 @@ const LIST = [
   ['trogkofel', 'TROGKOFEL SPUST', 'trogkofel', -1290, 290, 120, 0.4, [69, 80, 106]],
   ['gipfel', 'THURNTALER SLALOM', 'gipfel', -990, 380, 62, 0.45, [62, 71, 90]],
   ['talabfahrt', 'SILLIAN SPUST', 'talabfahrt', -990, 960, 130, 0.45, [74, 86, 112]],
+  ['peres', 'PERES SLALOM', 'peres', 30, 770, 52, 0.45, [72, 84, 106]],
+  ['trnovo', 'TRNOVO SUPER-G', 'trnovo', -900, 940, 95, 0.45, [84, 97, 122]],
+  ['krzisce', 'KRŽIŠČE SPUST', 'krzisce', -900, 940, 125, 0.42, [110, 127, 160]],
+  ['orlove', 'ORLOVE GLAVE SLALOM', 'orlove', -900, 270, 58, 0.4, [96, 111, 142]],
+  ['leitern', 'LEITERN MARATON', 'leitern', -1290, 1290, 140, 0.45, [108, 125, 158]],
+  ['thurntaler', 'THURNTALER SUPER-G', 'thurntaler', -990, 130, 90, 0.45, [48, 56, 71]],
 ];
 const onRun = (run, v, side) => ({ ...run.at(v, side), v });
 
-export const courses = LIST.map(([id, name, runId, z0, z1, gap, swing, medals]) => {
+const downhill = LIST.map(([id, name, runId, z0, z1, gap, swing, medals]) => {
   const run = runById[runId], n = Math.round((z1 - z0) / gap), gates = [];
   let side = 1;
   for (let i = 1; i <= n; i++) {
@@ -41,14 +48,19 @@ export const courses = LIST.map(([id, name, runId, z0, z1, gap, swing, medals]) 
   }
   let length = 0, from = onRun(run, z0, 0);
   for (const g of gates) { length += Math.hypot(g.x - from.x, g.z - from.z, getTerrainHeight(g.x, g.z) - getTerrainHeight(from.x, from.z)); from = g; }
-  return { id, name, run, z0, gates, medals, length, least: length / 46, marker: onRun(run, z0, 0.62) };
+  return { id, name, run, z0, gates, medals, length, least: length / 46, marker: onRun(run, z0, 0.62), along: run.v.bind(run) };
 });
+export const courses = [...downhill, ...special];
 export const courseById = Object.fromEntries(courses.map((c) => [c.id, c]));
 export const medal = (c, t) => ['zlato', 'srebro', 'bronca'][c.medals.findIndex((m) => t <= m)] || '';
 export const clockText = (t) => { const c = Math.round(t * 100), m = Math.floor(c / 6000); return `${m}:${String(Math.floor(c / 100) % 60).padStart(2, '0')}.${String(c % 100).padStart(2, '0')}`; };
 
 /** Place on the start line. Slots go left and right of the middle, then a second row. */
 export function gridSpot(c, slot) {
+  if (c.start) { // side by side, wider apart with an engine
+    const [gap, each] = { sled: [3.6, 6], heli: [22, 2] }[c.kind] || [2.2, 7], k = slot % each, row = Math.floor(slot / each), off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * gap, back = 3 + row * (c.kind === 'heli' ? 22 : c.kind === 'sled' ? 6 : 3), { x, z, y, yaw } = c.start;
+    return { x: x - Math.sin(yaw) * back + Math.cos(yaw) * off, z: z - Math.cos(yaw) * back - Math.sin(yaw) * off, y, yaw };
+  }
   const perRow = Math.max(1, Math.floor((c.run.half(c.z0) * 1.3) / 2.2)), k = slot % perRow, row = Math.floor(slot / perRow);
   const s = onRun(c.run, c.z0 - 3 - row * 3, 0), off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2.2;
   const yaw = c.run.area.yaw;
@@ -69,7 +81,8 @@ export class Race {
     for (let g = this.gate; g; g = this.gate) {
       const dx = p.pos.x - g.x, dz = p.pos.z - g.z, s = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw);
       if (s < 0) return;
-      const hit = Math.abs(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw)) <= g.half;
+      const w = Math.abs(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw)), hit = g.y === undefined ? w <= g.half && (!g.air || p.mode === 'air' || p.mode === 'crash') : Math.hypot(w, p.pos.y + 1 - g.y) <= g.half;
+      if (this.course.start && !hit && w > 70) return; // still on the way round to it
       if (!hit && !this.miss(g)) return;
       this.next++;
       this.events.push({ type: hit ? 'gate' : 'miss', gate: this.next });
@@ -92,14 +105,20 @@ export function neonGate() {
     bar.position.y = top - y; bar.scale.x = gate.half * 2; veil.position.y = 2.6; veil.scale.x = gate.half * 2;
   } };
 }
+/** The same for the air: a ring to fly through. */
+export function neonRing() {
+  const g = new THREE.Group(), glow = new THREE.MeshBasicMaterial({ color: PINK }), sheet = new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 10, 48), glow), new THREE.Mesh(new THREE.CircleGeometry(1, 40), sheet)); g.visible = false;
+  return { g, set(gate, color, faint) { g.visible = true; glow.color.setHex(color); sheet.color.setHex(color); sheet.opacity = faint ? 0.04 : 0.14; g.position.set(gate.x, gate.y, gate.z); g.rotation.y = gate.yaw; g.scale.setScalar(gate.half); } };
+}
 
 export class RaceView {
   constructor(scene, list = courses) {
-    this.gates = [neonGate(), neonGate(), neonGate()]; scene.add(...this.gates.map((g) => g.g));
+    this.gates = [neonGate(), neonGate(), neonGate()]; this.rings = [neonRing(), neonRing(), neonRing()]; scene.add(...this.gates.map((g) => g.g), ...this.rings.map((g) => g.g));
     const ring = new THREE.CylinderGeometry(2.4, 2.4, 1.6, 24, 1, true), mat = new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
-    const wide = mat.clone(); wide.color.setHex(GOLD);
+    const wide = mat.clone(); wide.color.setHex(GOLD); const other = Object.fromEntries(Object.entries(KIND).map(([k, { color }]) => { const m = mat.clone(); m.color.setHex(color); return [k, m]; }));
     this.markers = list.map((c) => {
-      const m = new THREE.Mesh(ring, c.mass ? wide : mat), y = getTerrainHeight(c.marker.x, c.marker.z), label = new Label(scene);
+      const m = new THREE.Mesh(ring, c.mass ? wide : other[c.kind] || mat), y = getTerrainHeight(c.marker.x, c.marker.z), label = new Label(scene);
       m.position.set(c.marker.x, y + 0.4, c.marker.z); scene.add(m); label.set(c.name);
       return { m, label, c, y };
     });
@@ -124,7 +143,7 @@ export class RaceView {
     });
     this.gates.forEach((g, i) => {
       const gate = race && !race.done && race.course.gates[race.next + i];
-      if (gate) g.set(gate, gate.last ? GOLD : i ? CYAN : PINK, i > 0); else g.g.visible = false;
+      g.g.visible = this.rings[i].g.visible = false; if (gate) (gate.y === undefined ? g : this.rings[i]).set(gate, gate.last ? GOLD : i ? CYAN : PINK, i > 0);
     });
   }
 }

@@ -9,7 +9,7 @@ const fine = (id, t) => Object.hasOwn(courseById, id) && Number.isFinite(t) && t
 export function cleanBest(b) {
   const out = { times: {}, combo: 0 };
   if (!b || typeof b !== 'object') return out;
-  for (const [id, t] of Object.entries(b.times || {}).slice(0, 20)) if (fine(id, t)) out.times[id] = Math.round(t * 100) / 100;
+  for (const [id, t] of Object.entries(b.times || {}).slice(0, 80)) if (fine(id, t)) out.times[id] = Math.round(t * 100) / 100;
   if (Number.isFinite(b.combo) && b.combo > 0) out.combo = Math.min(MAX_COMBO, Math.round(b.combo));
   return out;
 }

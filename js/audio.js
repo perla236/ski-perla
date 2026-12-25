@@ -59,9 +59,22 @@ export class Sound {
     set(m.beat.frequency, 4 + p * 8); set(m.depth.gain, sled ? 0 : v * p * 0.42); set(m.chop.gain, sled ? 0 : v * p * 0.42);
   }
 
-  hit(strength, freq = 160, long = 0.35) {
+  /** A cowbell. high: a brighter one, for something found. */
+  ring(strength, high = 0) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, base = high ? 880 : 620 + 30 * Math.random();
+    for (const [k, v, long] of [[1, 0.5, 0.9], [1.51, 0.34, 0.6], [2.42, 0.2, 0.42], [3.77, 0.1, 0.22]]) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = k === 1 ? 'triangle' : 'sine'; o.frequency.value = base * k; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(strength * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + long * (high ? 1.7 : 1)); o.connect(g).connect(this.effects); o.start(t); o.stop(t + long * 1.8);
+    }
+  }
+  /** A rocket: the whistle on its way up, then, as late as sound takes, the bang. far: metres; wait: seconds until it bursts. */
+  rocket(kind, far, wait) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime, v = Math.min(1, 150 / (far + 60));
+    if (far < 320 && wait > 0.7) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(620 + Math.random() * 300, t); o.frequency.exponentialRampToValueAtTime(1900 + Math.random() * 500, t + wait * 0.85); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05 * v, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + wait * 0.95); o.connect(g).connect(this.effects); o.start(t); o.stop(t + wait); }
+    if (far > 2600) return; const late = Math.max(0, wait) + far / 340; this.hit(0.95 * v, 62, 0.9 + Math.min(0.8, far / 900), late); this.hit(0.35 * v * v, 700, 0.12, late); if (kind === 6 && far < 700) for (let i = 0; i < 9; i++) this.hit(0.16 * v, 1800 + 900 * Math.random(), 0.05, late + 0.9 + Math.random() * 1.6);
+  }
+  hit(strength, freq = 160, long = 0.35, late = 0) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    const t = this.ctx.currentTime + late, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     s.buffer = this.noise; f.type = 'lowpass'; f.frequency.setValueAtTime(freq * 6, t); f.frequency.exponentialRampToValueAtTime(freq, t + long * 0.7);
     g.gain.setValueAtTime(Math.min(1.4, strength), t); g.gain.exponentialRampToValueAtTime(0.001, t + long);
     s.connect(f).connect(g).connect(this.effects); s.start(t, Math.random()); s.stop(t + long + 0.05);
