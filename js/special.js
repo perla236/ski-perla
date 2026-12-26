@@ -1,13 +1,14 @@
 // Races of other kinds, next to the ordinary gates down a run: snowmobiles uphill and round, a helicopter through rings in the air,
 // lines through untouched snow, and a run where every gate hangs behind a jump. Rules are in races.js.
-import { areaById, clamp, contact, features, getTerrainHeight, kickers, nearestRun, runById, surfaceHeight } from './world.js';
+import { CLIFFS, CLIFF, areaById, clamp, contact, features, getTerrainHeight, kickers, nearestRun, runById, surfaceHeight } from './world.js';
 
 /** What a kind is called and what it wants. */
 export const KIND = {
   sled: { name: 'MOTORNE SANJKE', how: 'sanjke dobiješ na startu', color: 0xb06bff }, heli: { name: 'HELIKOPTER', how: 'kroz prstenove, Space gore, Shift dolje', touch: 'kroz prstenove, gumbi za gore i dolje', color: 0xffc531 },
+  wing: { name: 'SPEEDRIDING', how: 'skoči s litice, Space otvara krilo, pa kroz prstenove', touch: 'skoči s litice, gumb Otvori, pa kroz prstenove', color: 0xff5a36 },
   free: { name: 'FREERIDE', how: 'izvan staze, između stabala', color: 0x7fd6a0 }, jump: { name: 'SKAKAONICE', how: 'kroz vrata samo u zraku', color: 0x19e0ff },
 };
-const HALF = { sled: 6.5, heli: 9, free: 8 };
+const HALF = { sled: 6.5, heli: 9, wing: 8, free: 8 };
 /** Gates look halfway between the way in and the way out. */
 function aim(list, closed) {
   return list.map((g, i) => { if (g.yaw !== undefined) return g; const a = list[i - 1] || closed, b = list[i + 1] || g, l = Math.hypot(g.x - a.x, g.z - a.z) || 1, m = Math.hypot(b.x - g.x, b.z - g.z) || 1; return { ...g, yaw: Math.atan2((g.x - a.x) / l + (b.x - g.x) / m, (g.z - a.z) / l + (b.z - g.z) / m) }; });
@@ -23,7 +24,7 @@ function make(kind, id, name, medals, start, list, marker) {
   /** How far along somebody is, in metres; next: the gate they are heading for, if known. */
   const along = (x, z) => { let best = Infinity, out = 0; for (const { a, b, at } of steps) { const dx = b.x - a.x, dz = b.z - a.z, l = dx * dx + dz * dz || 1, k = clamp(((x - a.x) * dx + (z - a.z) * dz) / l, 0, 1), d = Math.hypot(x - a.x - dx * k, z - a.z - dz * k); if (d < best) { best = d; out = at + k * Math.sqrt(l); } } return out; };
   const run = nearestRun(start.x, start.z).run;
-  return { id, name, kind, run, z0: run.v(start.x, start.z), start, gates, medals, length, least: length / (kind === 'heli' ? 75 : 46), marker, along };
+  return { id, name, kind, run, z0: run.v(start.x, start.z), start, gates, medals, length, least: length / (kind === 'heli' ? 75 : kind === 'wing' ? 34 : 46), marker, along };
 }
 const UP = Math.PI;
 /** Straight up a run on a snowmobile. */
@@ -46,6 +47,11 @@ function rings(id, name, x, z, yaw, rx, rz, n, heights, medals) {
   const high = (q, h) => { let y = getTerrainHeight(q.x, q.z); for (let i = 0; i < 8; i++) y = Math.max(y, getTerrainHeight(q.x + Math.cos(i * 0.785) * 9, q.z + Math.sin(i * 0.785) * 9)); y += h; while (contact(q.x, y - 8, q.z, 8)) y += 4; return y; };
   const s = { ...at(0), yaw: yaw + Math.PI / 2 }; s.y = getTerrainHeight(s.x, s.z) + 14; const list = []; for (let i = 1; i <= n; i++) { const q = at(i); list.push({ ...q, y: high(q, i === n ? 14 : heights[i % heights.length]) }); }
   list[n - 1].yaw = s.yaw; const m = spread(s.x, s.z, s.yaw, 16); return make('heli', id, name, medals, s, aim(list, s), { ...m, yaw: s.yaw });
+}
+/** Off a cliff with a small wing and through rings low over the slope. pts: x, z and height of every ring, flown out beforehand by a search. */
+function wings(id, name, area, medals, pts) {
+  const q = CLIFFS.find((c) => c.area === area), at = (s, w) => ({ x: q.x + q.dx * s + q.dz * w, z: q.z + q.dz * s - q.dx * w }), s = { ...at(-88, 0), yaw: q.yaw };
+  return make('wing', id, name, medals, s, aim(pts.map(([x, z, y], i) => ({ x, z, y: Math.max(getTerrainHeight(x, z) + 17, y - ([24, 20, 11, 4][i] || 0)) })), s), { ...at(-72, 8.4), yaw: q.yaw });
 }
 /** A line through snow without runs; the points lie about 90 metres apart. */
 function wild(id, name, medals, pts) {
@@ -72,5 +78,10 @@ export const special = [
   wild('free-kotlina', 'FREERIDE KOTLINA', [96, 111, 140], [[2908, 107], [2817, 101], [2727, 102], [2641, 121], [2554, 142], [2464, 150], [2377, 169], [2289, 187], [2199, 189], [2109, 190], [2019, 190], [1936, 215], [1868, 274], [1803, 336], [1737, 397]]),
   wild('free-lijeb', 'FREERIDE ŽLIJEB', [98, 113, 143], [[1383, 4180], [1375, 4094], [1414, 4015], [1497, 3982], [1575, 3937], [1647, 3883], [1704, 3815], [1756, 3741], [1830, 3693], [1884, 3621], [1912, 3538], [1892, 3451], [1932, 3374], [1943, 3289], [1874, 3239]]),
   wild('free-sillian', 'FREERIDE SILLIAN', [98, 113, 143], [[1955, 6469], [1952, 6558], [1962, 6648], [1980, 6736], [2002, 6823], [2016, 6908], [1973, 6987], [1934, 7068], [1893, 7148], [1854, 7229], [1817, 7311], [1791, 7397], [1818, 7481], [1823, 7571], [1810, 7659]]),
+  wings('wing-kronplatz', 'KRILO KRONPLATZ', 'kronplatz', [104, 120, 150], [[529, -381, 420], [547, -287, 380], [565, -194, 353], [564, -99, 326], [564, -4, 311], [526, 83, 296], [507, 176, 275], [506, 271, 260], [524, 364, 239], [542, 457, 224], [542, 552, 203], [560, 646, 176], [578, 739, 161], [615, 827, 146], [633, 920, 125], [651, 1013, 110], [650, 1108, 95], [650, 1203, 68]]),
+  wings('wing-krvavec', 'KRILO KRVAVEC', 'krvavec', [52, 60, 76], [[1801, 721, 308], [1707, 703, 267], [1620, 741, 226], [1533, 778, 193], [1455, 833, 172], [1377, 887, 139], [1290, 925, 124], [1197, 944, 103], [1102, 945, 76]]),
+  wings('wing-vogel', 'KRILO VOGEL', 'vogel', [39, 45, 57], [[-675, 2870, 351], [-621, 2792, 310], [-568, 2713, 270], [-549, 2620, 229], [-586, 2533, 188], [-654, 2466, 161], [-691, 2379, 120]]),
+  wings('wing-nassfeld', 'KRILO NASSFELD', 'nassfeld', [134, 152, 186], [[-525, 5465, 631], [-562, 5553, 591], [-599, 5640, 550], [-653, 5718, 509], [-706, 5797, 494], [-743, 5884, 467], [-780, 5972, 446], [-780, 6067, 425], [-761, 6160, 410], [-743, 6253, 389], [-706, 6341, 363], [-706, 6436, 347], [-724, 6529, 327], [-724, 6624, 306], [-743, 6717, 285], [-762, 6810, 264], [-762, 6905, 237], [-743, 6998, 204], [-743, 7093, 189], [-743, 7188, 174], [-762, 7281, 158], [-781, 7374, 132], [-818, 7462, 117], [-855, 7549, 90], [-874, 7642, 69], [-911, 7730, 48]]),
+  wings('wing-sillian', 'KRILO SILLIAN', 'sillian', [63, 73, 92], [[625, 6670, 394], [644, 6763, 353], [644, 6858, 320], [644, 6953, 305], [607, 7041, 272], [588, 7134, 238], [569, 7227, 205], [569, 7322, 184], [569, 7417, 169], [550, 7510, 148], [531, 7603, 107], [531, 7698, 74]]),
   jumps('skakaonice', 'PANORAMA SKAKAONICE', 'panorama', -1310, 1180, [150, 175, 220]),
 ];

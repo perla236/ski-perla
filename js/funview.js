@@ -42,7 +42,7 @@ export class FunView {
 export class Wheel {
   /** pick(n): a gesture, 0 for tag */
   constructor(pick, toggled) {
-    this.open = false; this.pick = pick; this.toggled = toggled; this.at = -1; this.x = this.y = 0; const box = $('wheel'), ring = GESTURES.slice(1); this.list = [];
+    this.open = false; this.pick = pick; this.toggled = toggled; this.at = -1; this.x = this.y = 0; const box = $('wheel'), ring = [...GESTURES.slice(1), { name: 'Pas, traži!' }]; this.list = [];
     const add = (n, name, x, y) => { const b = document.createElement('button'), i = document.createElement('i'); b.type = 'button'; i.textContent = n || 'L'; b.append(i, document.createTextNode(name)); b.style.left = 50 + x + '%'; b.style.top = 50 + y + '%'; b.addEventListener('click', () => this.choose(n)); box.append(b); this.list.push({ b, n }); };
     ring.forEach((g, i) => { const a = (i / ring.length) * Math.PI * 2; add(i + 1, g.name, Math.sin(a) * 39, -Math.cos(a) * 39); }); add(0, 'Lovice', 0, 0); this.list.at(-1).b.className = 'go';
     box.addEventListener('pointerdown', (e) => { if (e.target === box) this.show(false); });

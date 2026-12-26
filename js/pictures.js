@@ -1,14 +1,19 @@
 // Small pictures of gear and dishes for the shops, taken of the real models on a stage of their own.
 import * as THREE from '../vendor/three.module.js';
+import { bobPicture } from './bobview.js';
+import { dogPicture } from './dogview.js';
+import { animalPicture } from './wildview.js';
 import { buildParts, solid } from './figure.js';
 import { byId, wear } from './economy.js';
 import { Interior } from './interior.js';
 import { homePicture } from './homeview.js';
+import { pubPicture } from './pubview.js';
 import { extraPicture, piecePicture } from './parkview.js';
 import { PIECES } from './parksave.js';
 import { GROUPS } from './homesave.js';
 import { merge } from './scenery.js';
 import { painted } from './surfaces.js';
+import { wingPicture } from './flyview.js';
 
 const W = 240, H = 180, made = new Map(), queue = [];
 let stage = null, busy = false;
@@ -23,6 +28,7 @@ const all = (...c) => { const g = new THREE.Group(); g.add(...c); return g; };
 
 /** The piece as it would lie in a shop window. */
 function gearModel(slot, look) {
+  if (slot === 'wing') return wingPicture(look);
   const P = buildParts(slot === 'board' ? 'board' : 'ski', look); for (const k in P) P[k] = solid(P[k]);
   if (slot === 'ski') return all(at(P.skiL, 0.09, 0, 0, PI / 2 - 0.12, 0, 0.12), at(P.skiR, -0.09, 0, -0.04, PI / 2 - 0.12, 0, -0.1)).rotateZ(-0.5);
   if (slot === 'board') return all(at(P.board, 0, 0, 0, PI / 2 - 0.1, 0, 0)).rotateZ(-0.6).rotateY(0.25);
@@ -95,11 +101,11 @@ function shoot(model, still) {
   const { renderer, scene, cam } = stage ??= open();
   scene.add(model); model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model, true), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  const far = Math.max(size.y, size.x / (W / H)) / 2 / Math.tan((12 * PI) / 180) * 1.03 + size.z / 2;
+  const far = Math.max(size.y, size.x / (W / H)) / 2 / Math.tan((12 * PI) / 180) * 1.03 + size.z / 2 * (still > 1 ? 0 : 1);
   cam.position.set(c.x, c.y + far * (still ? 0.42 : 0.1), c.z + far * (still ? 0.92 : 1)); cam.lookAt(c);
   renderer.render(scene, cam);
   const url = renderer.domElement.toDataURL('image/png');
-  scene.remove(model); model.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  scene.remove(model); model.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) o.geometry.dispose(); });
   return url;
 }
 function next() {
@@ -128,6 +134,24 @@ export const furniturePicture = (type) => image('home:' + type, () => {
   const o = { x: 0, z: 0, yaw: 0, type }; it[type](o, { w: 9, d: 8, h: 3, stop: { who: {} }, items: [o], kind: 'home' }, { wood: 0x5c3a22, wall: 0x9a6a3c, cloth: GROUPS.cloth.list.red.color, floor: 0x7a4e2e, light: 0xffe0b8 }); if (type === 'table') for (const z of [-0.88, 0.88]) it.bench({ x: z, z: 0, yaw: 0 }, {}, { wood: 0x5c3a22, cloth: 0xb3202c });
   it.group.add(new THREE.Mesh(merge(it.parts), painted())); if (it.shine.length) it.group.add(new THREE.Mesh(merge(it.shine), new THREE.MeshBasicMaterial({ vertexColors: true }))); return it.group.rotateY(type === 'pool' ? 0.5 : 0.35);
 }, true);
+/** The pub itself (1..3), or something for it: 'bar:copper'. */
+export const pubShot = (what) => image('pub:' + what, () => {
+  if (typeof what === 'number') { const m = pubPicture(what).rotateY(-0.55); m.scale.setScalar(0.1); return all(m); }
+  const [g, id] = what.split(':'), it = new Interior(), L = { wood: 0x5c3a22, wall: 0x9a6a3c, cloth: GROUPS.cloth.list.red.color, floor: 0x7a4e2e }; Object.assign(it, { parts: [], shine: [], rnd: () => 0.5, group: new THREE.Group(), flames: [], bulbs: [], views: [] }); const o = { x: 0, z: 0, yaw: 0 }, side = (type, r, turn) => { for (const s of [-1, 1]) it[type]({ x: turn ? 0 : s * r, z: turn ? s * r : 0, yaw: type === 'sofaback' ? -s * PI / 2 : 0 }, {}, L); };
+  if (g === 'seats') { if (id === 'rounds') { it.round(o, {}, L); side('stool', 0.85, true); } else if (id === 'booths') { it.booth(o, {}, L); side('sofaback', 0.95); } else { it.table(o, {}, L); side('bench', 0.88); } }
+  else if (g === 'bar') it.pubbar(o, { stop: { set: { bar: id } } }, L); else if (g === 'stage') it.podium({ ...o, band: id === 'band' });
+  else if (id === 'disco') return all(new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 4), new THREE.MeshStandardMaterial({ color: 0xcfd6e6, roughness: 0.25, metalness: 0.4, flatShading: true })));
+  else if (id === 'skis') for (const s of [-1, 1]) it.add(o, [new THREE.BoxGeometry(0.1, 1.9, 0.03).rotateZ(s * 0.9), s > 0 ? 0xb3202c : 0xc9962f, 0]);
+  else if (id === 'antlers') { it.add(o, [new THREE.CylinderGeometry(0.17, 0.12, 0.08, 6).rotateX(PI / 2), 0x3a2417, 0]); for (const s of [-1, 1]) it.add(o, [new THREE.TorusGeometry(0.3, 0.028, 6, 12, 2).rotateZ(s > 0 ? -0.6 : 1.75).translate(s * 0.28, 0.3, 0.12), 0xe6d8b8, 0]); }
+  else { it.add(o, [new THREE.BoxGeometry(1.5, 0.6, 0.03), 0x160d1c, 0]); it.lit(o, ...[[1.4, 0.03, 0, 0.27], [1.4, 0.03, 0, -0.27], [0.03, 0.55, -0.7, 0], [0.03, 0.55, 0.7, 0], [0.8, 0.07, 0, 0.05], [0.5, 0.05, 0, -0.1]].map(([w, h, x, y]) => [new THREE.BoxGeometry(w, h, 0.02).translate(x, y, 0.03), 0xff5ab0])); }
+  if (it.parts.length) it.group.add(new THREE.Mesh(merge(it.parts), painted())); if (it.shine.length) it.group.add(new THREE.Mesh(merge(it.shine), new THREE.MeshBasicMaterial({ vertexColors: true }))); return it.group.rotateY(g === 'wallart' ? 0 : 0.35);
+}, true);
+/** My bob in other colours. */
+export const bobShot = (o) => image('bob:' + [o.color, o.accent, o.design, o.no].join(), () => bobPicture(o).rotateY(0.95), 2);
+/** My dog in something he could wear. */
+export const dogShot = (dog) => image('dog:' + [dog.coat, dog.neck, dog.wear].join(), () => all(dogPicture(dog)), 2);
+/** An animal for the album. */
+export const animalShot = (kind) => image('wild:' + kind, () => all(animalPicture(kind)), 2);
 /** Pieces for the snowpark, and what else can be bought for it. */
 export const parkPicture = (id) => image('park:' + id, () => { const m = PIECES[id] ? piecePicture(id) : extraPicture(id); m.scale.setScalar(0.1); return all(m); }, true);
 export const dishPicture = (id) => image('dish:' + id, () => dishModel(id), true);

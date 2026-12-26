@@ -13,6 +13,8 @@ import { drawSeated, drawRide, stow } from './garage.js';
 
 const SEEN = 700, STEP = 1 / 60, seat = {}, shift = new THREE.Vector3(), still = new THREE.Vector3();
 
+/** A nickname with the letters of the club in front. */
+export const tagged = (nick, club) => (club?.tag ? `${club.tag} · ${nick}` : nick);
 class Friend {
   constructor(scene, peer) {
     this.peer = peer; this.scene = scene; this.num = numberOf(peer.id); this.parked = null;
@@ -28,23 +30,25 @@ class Friend {
     this.dress();
   }
   dress() {
-    this.name.set(this.peer.nick);
+    this.name.set(tagged(this.peer.nick, this.peer.club));
     if (this.ragdoll) { this.ragdoll = null; this.rider.reset(); }
     this.style = this.p.style; this.rider.dress(this.style, this.peer.look);
   }
 
   /** boat: where the vehicle this one sits in is drawn. */
-  update(dt, now, cam, effects, boat) {
+  update(dt, now, cam, effects, boat, hold) {
     const s = this.peer.line.at(now), { p, rider } = this;
     if (!s) return;
     const n = s.n, before = p.mode;
     this.here = true;
-    for (const k of ['mode', 'onFoot', 'footAir', 'jumpHeld', 'braking', 'tuck', 'pushing', 'airborne', 'riding', 'powder', 'manual', 'grinding', 'grab', 'sip', 'gesture', 'aim', 'toast', 'torch', 'warm', 'craft']) p[k] = s[k];
+    for (const k of ['mode', 'onFoot', 'footAir', 'jumpHeld', 'braking', 'tuck', 'pushing', 'airborne', 'riding', 'powder', 'manual', 'grinding', 'grab', 'sip', 'gesture', 'aim', 'toast', 'torch', 'warm', 'sport', 'craft']) p[k] = s[k];
+    p.fly = p.mode === 'fly' ? (p.fly || { open: 0, time: 0 }) : null; if (p.fly) p.fly.kind = s.small ? 'wing' : 'chute';
     p.style = s.board ? 'board' : 'ski';
     p.pos.set(n[0], n[1], n[2]); p.vel.set(n[3], n[4], n[5]); p.up.set(n[6], n[7], n[8]).normalize();
     [p.yaw, p.flip, p.yawRate, p.flipRate] = n.slice(9);
     if (p.style !== this.style) this.dress();
-    const lead = p.craft && p.craft.host !== this.num && boat(p.craft.host);
+    const held = hold?.(this.peer.id); if (held) { p.craft = held.craft; p.mode = 'drive'; } // in a bob of the game I am in
+    const lead = held || p.craft && p.craft.host !== this.num && boat(p.craft.host);
     if (lead) { p.pos.copy(lead.pos); p.up.copy(lead.up); p.yaw = lead.yaw; p.vel.copy(lead.vel); }
     if (p.mode !== 'lift' || !p.riding) this.chair = null; else if (!this.chair) this.chair = chairAt(p.pos);
     p.tow = !!this.chair?.lift.drag;
@@ -64,11 +68,12 @@ class Friend {
       }
       rider.animateCrash(dt, this.ragdoll, PHYS.gravity);
     } else if (show && p.mode !== 'crash') {
-      if (p.craft) drawSeated(rider, dt, p, p.pos, PHYS.gravity); else if (p.mode === 'lift' && p.riding && !isDeep(p.pos.y)) drawRide(rider, dt, p, p.pos, PHYS.gravity, this.chair?.lift.kind === 'gondola'); else { stow(rider, isDeep(p.pos.y)); rider.animate(dt, p, p.pos, PHYS.gravity); }
+      if (p.craft) drawSeated(rider, dt, p, p.pos, PHYS.gravity); else if (p.mode === 'lift' && p.riding && !isDeep(p.pos.y)) drawRide(rider, dt, p, p.pos, PHYS.gravity, this.chair?.lift.kind === 'gondola'); else { stow(rider, isDeep(p.pos.y) || this.light); rider.animate(dt, p, p.pos, PHYS.gravity); }
       if (far < 120) { p.snow = { sink: p.mode === 'ground' ? sinkOf(snowAt(p.pos.x, p.pos.z, SNOW), Math.hypot(p.vel.x, p.vel.z)) : 0 }; p.skid = p.mode === 'ground' ? Math.abs(p.vel.x * Math.cos(p.yaw) - p.vel.z * Math.sin(p.yaw)) : 0; effects.spray(dt, p, p.pos, this.spray); effects.follow(this.peer.id, p, p.pos); }
     }
     const h = show && !(p.mode === 'crash' && !this.ragdoll) ? rider.joints.head : null, x = h ? h.x : p.pos.x, y = (h ? h.y : p.pos.y + 1.7) + 0.25, z = h ? h.z : p.pos.z;
-    this.name.at(x, y, z, cam, 1.6);
+    this.name.at(x, y, z, cam, 1.6); if (this.under || this.veil === 'all') { rider.root.visible = false; this.name.hide(); this.speech.hide(); return; } // under an avalanche, or hidden in the game
+    if (this.veil) { this.name.hide(); this.speech.hide(); return; }
     this.talk -= dt;
     if (this.talk > 0 && far < 150) this.speech.at(x, y + this.name.sprite.scale.y * 1.1, z, cam, 1.8); else this.speech.hide();
   }
@@ -106,9 +111,9 @@ export class Friends {
   change(peer) { this.all.get(peer.id)?.dress(); }
   remove(peer) { this.all.get(peer.id)?.remove(); this.all.delete(peer.id); }
   /** me: { num, p }. Drivers first, so whoever rides along sits still in the vehicle. */
-  update(dt, now, cam, me) {
+  update(dt, now, cam, me, hold) {
     const boat = (num) => (me && num === me.num ? me.p : this.list.find((f) => f.num === num && f.here && f.p.craft?.host === num)?.p), guest = (f) => (f.p.craft && f.p.craft.host !== f.num ? 1 : 0);
-    for (const f of this.list.sort((a, b) => guest(a) - guest(b))) f.update(dt, now, cam, this.effects, boat);
+    for (const f of this.list.sort((a, b) => guest(a) - guest(b))) f.update(dt, now, cam, this.effects, boat, hold);
   }
 
   /** Where to sit when several share a chair: metres to the side, the same for everyone. */

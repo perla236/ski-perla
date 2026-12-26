@@ -1,5 +1,7 @@
 // Everyone else on the mountain: skiers, boarders, a ski school, walkers, people on lifts and terraces.
 // Each one rides with the same physics as the player. All bodies are drawn with a handful of instanced meshes.
+import { FANS as BOB_FANS } from './bobtrack.js';
+import { FANS } from './lakepark.js';
 import * as THREE from '../vendor/three.module.js';
 import { Player, wrapAngle } from './physics.js';
 import { Rider } from './rider.js';
@@ -288,6 +290,7 @@ export class Crowd {
         b.noGear = false; b.p.onFoot = false; b.p.placeAt(b.p.pos.x, b.p.pos.z); b.p.yaw = a + Math.PI; this.still.push(b);
       }
     }
+    for (const f of [...FANS, ...BOB_FANS]) { const b = new Bystander(f.x, f.z, f.yaw, 'sit'); b.drop = -f.up; this.still.push(b); } // by the rink and the biathlon track
     if (scene) { const mat = tinted(); this.beside = new Bodies(scene, mat, 2); this.close = new Bodies(scene, mat, 1); this.distant = new Bodies(scene, mat, 0); }
   }
 

@@ -15,9 +15,9 @@ export function translator(list) {
   const whole = (s) => {
     if (exact.has(s)) return exact.get(s);
     // Keys in front, lists, and words written in capitals.
-    let m = /^([EGVQ]: |[+−]|— )(.+)$/.exec(s); if (m && exact.has(m[2])) return m[1] + exact.get(m[2]);
+    let m = /^([EGVQF3]: |[+−]|— )(.+)$/.exec(s); if (m && exact.has(m[2])) return m[1] + exact.get(m[2]);
     for (const [shape, to] of shapes) { const m = shape.exec(s); if (m) return to.reduce((out, t, i) => out + (i ? tr(m[i]) : '') + t, ''); }
-    m = /^([EGVQ]: )(.+)$/.exec(s); if (m) return m[1] + tr(m[2]);
+    m = /^([EGVQF3]: )(.+)$/.exec(s); if (m) return m[1] + tr(m[2]);
     for (const by of ['\n', ' · ', ' — ', ', ', ': ']) if (s.includes(by)) return s.split(by).map(tr).join(by);
     const small = s.toLowerCase(); if (s !== small && s === s.toUpperCase()) { const t = exact.get(small) ?? exact.get(small[0].toUpperCase() + small.slice(1)); if (t) return t.toUpperCase(); }
     // A hint without its key starts with a capital.

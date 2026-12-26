@@ -44,7 +44,7 @@ class Patient {
     if (lying) {
       surfaceNormal(o.x, o.z, p.up); p.yaw = o.yaw; p.pos.set(o.x, surfaceHeight(o.x, o.z), o.z).addScaledVector(p.up, -0.66);
       const x = o.x + Math.sin(o.yaw + 1.2) * 1.6, z = o.z + Math.cos(o.yaw + 1.2) * 1.6; this.cross.position.set(x, surfaceHeight(x, z), z); this.cross.rotation.y = o.yaw + 1.2;
-      if (this.time % 7 < 3.4 && far < 160) { this.label.at(o.x, surfaceHeight(o.x, o.z) + 0.9, o.z, cam, 1.5); this.label.set('Upomoć!', 'say'); }
+      if (this.time % 7 < 3.4 && far < 160) { this.label.at(o.x, surfaceHeight(o.x, o.z) + 0.9, o.z, cam, 1.5); this.label.set(call.safe ? 'Hvala!' : 'Upomoć!', 'say'); }
     } else {
       // The toboggan runs on its own behind the hitch, like a trailer.
       const s = Math.sin(host.yaw), c = Math.cos(host.yaw), hx = host.pos.x - s * 1.5, hz = host.pos.z - c * 1.5, t = (this.trail ??= { x: hx - s * 2.4, z: hz - c * 2.4 });

@@ -4,11 +4,11 @@ import { mulberry32 } from './world.js';
 import { BLOCKS, CAVE, layoutOf } from './caves.js';
 
 export const DEEP = -200, isDeep = (y) => y < -100;
-export const kindOfRoom = (stop) => (stop.kind === 'home' ? 'home' : stop.kind === 'shop' ? 'shop' : stop.kind === 'clinic' ? 'clinic' : /PEKARA/.test(stop.name) ? 'bakery' : /PIZZERIA/.test(stop.name) ? 'pizzeria' : 'pub');
+export const kindOfRoom = (stop) => (stop.kind === 'home' ? 'home' : stop.kind === 'mypub' ? 'mypub' : stop.kind === 'shop' ? 'shop' : stop.kind === 'clinic' ? 'clinic' : /PEKARA/.test(stop.name) ? 'bakery' : /PIZZERIA/.test(stop.name) ? 'pizzeria' : 'pub');
 const SIZE = { shop: [15, 11, 3.9], pub: [13, 10.5, 3.6], bakery: [9.5, 8, 3.3], pizzeria: [12, 10, 3.5], clinic: [10, 8.5, 3.1] };
 // Half sizes on the floor and height of what cannot be walked through.
 const BODY = { bar: [2.7, 0.38, 1.12], back: [2.7, 0.3, 2.2], fire: [1.15, 0.55, 3], table: [0.55, 0.85, 0.8], bench: [0.2, 0.8, 0.46], round: [0.5, 0.5, 0.8], stool: [0.2, 0.2, 0.5], jukebox: [0.34, 0.5, 1.6], stand: [0.3, 0.3, 1.8], oven: [0.95, 0.85, 1.9], case: [1.5, 0.4, 1.25], till: [1.4, 0.4, 1.05], skis: [2.3, 0.3, 2], boards: [2.1, 0.25, 2], island: [1.3, 0.65, 0.9], rail: [1.2, 0.35, 1.7], doll: [0.5, 0.5, 2], mirror: [0.6, 0.12, 2.2], sofa: [0.95, 0.42, 0.8], bed: [0.55, 1.05, 0.75], desk: [0.8, 0.4, 0.78], cabinet: [0.6, 0.25, 2], barrel: [0.36, 0.36, 0.95], plant: [0.25, 0.25, 1.2],
-  shelf: [1, 0.2, 2.6], cot: [0.8, 1.1, 0.8], plan: [0.75, 0.35, 0.8], fur: [0.95, 0.35, 0.5], chairs: [1.05, 0.42, 0.8], pool: [1.3, 0.75, 0.85], tree: [0.6, 0.6, 2], gramo: [0.3, 0.3, 1.2], homebar: [1.4, 0.35, 1.12], foos: [0.75, 0.42, 0.95], pingpong: [1.37, 0.76, 0.78], cabin: [1.15, 0.95, 2.3], ...BLOCKS };
+  shelf: [1, 0.2, 2.6], cot: [0.8, 1.1, 0.8], plan: [0.75, 0.35, 0.8], fur: [0.95, 0.35, 0.5], chairs: [1.05, 0.42, 0.8], pool: [1.3, 0.75, 0.85], tree: [0.6, 0.6, 2], gramo: [0.3, 0.3, 1.2], homebar: [1.4, 0.35, 1.12], foos: [0.75, 0.42, 0.95], pingpong: [1.37, 0.76, 0.78], cabin: [1.15, 0.95, 2.3], basket: [0.6, 0.5, 0.3], pubbar: [2.7, 0.38, 1.12], booth: [0.5, 0.75, 0.8], sofaback: [0.85, 0.24, 1.2], darts: [0.4, 0.14, 2], podium: [1.5, 1.05, 0.3], ledger: [0.55, 0.35, 1.15], webs: [0.2, 0.2, 2.6], glass: [0.3, 0.3, 0.1], heap: [0.75, 0.55, 1.1], planks: [0.5, 0.2, 1.2], broken: [0.8, 0.55, 0.7], ...BLOCKS };
 const HOME = [null, [9.6, 8.6, 3.3], [12.6, 10.2, 3.5], [16, 11.6, 3.8]];
 /** A cabin somebody lives in; what stands in it is their choice (homesave.js). */
 function homeOf(stop) {
@@ -23,8 +23,36 @@ function homeOf(stop) {
   if (set.bar !== 'none') { put('homebar', W - 2.3, D - 1.1, Math.PI); for (const s of [-0.7, 0.7]) put('stool', W - 2.3 + s, D - 1.95); spot('bar', W - 2.3, D - 2.2, 1.2); }
   if (set.game !== 'none') put(set.game, -W + 3.3, D - 2.1);
   if (set.sauna !== 'none') { put('cabin', W - 4.1, -D + 0.98); spot('sauna', W - 4.1, -D + 2.5, 1); }
+  if (who.dog) { put('basket', -W + 0.78, 2.02, Q); spot('dog', -W + 1.75, 2.02, 0.95); }
   spot('door', 0, D - 0.9, 1.35);
   return { kind: 'home', name: stop.name, stop, w, d, h, x: stop.x + stop.shift, y: DEEP - stop.sink, z: stop.z, seed: 5, items, solids: solidsOf(items), spots, guests: [], host: null, enter: { x: 0, z: D - 2.4 } };
+}
+const PUB = [null, [12, 10, 3.5], [15, 11.6, 3.7], [18, 13, 4]];
+/** A pub somebody runs; what stands in it is their choice (pubsave.js), and before all that it has to be cleaned out. */
+function pubOf(stop) {
+  const { level, set, who, done, ready } = stop, [w, d, h] = PUB[level], W = w / 2, D = d / 2, items = [], spots = [], seats = [], rnd = mulberry32(stop.seed), Q = Math.PI / 2, put = (type, x, z, yaw = 0, more = {}) => items.push({ type, x, z, yaw, ...more }), spot = (what, x, z, r, more) => spots.push({ what, x, z, r, ...more });
+  const base = { kind: 'mypub', name: stop.name, stop, w, d, h, x: stop.x + stop.shift, y: DEEP - stop.sink, z: stop.z, seed: stop.seed, items, spots, enter: { x: 0, z: D - 2.4 } }, bx = -1.2;
+  put('pubbar', bx, -D + 2.05); put('back', bx, -D + 0.32); put('fire', -W + 0.55, 0.9, Q); const wall = () => ({ x: bx, z: -D + 0.85, hw: 2.7, hd: 0.85, top: 2.5 });
+  if (!ready) { // years of dust
+    const left = (n) => !(done >> n & 1), mess = (n, x, z, r = 1.25) => { if (left(n) && who.mine) spot('mess', x, z, r, { n }); };
+    if (left(0)) { put('planks', -W * 0.55, D - 0.25); mess(0, -W * 0.55, D - 1.2); } if (left(1)) { put('webs', W - 0.35, D - 0.4); mess(1, W - 1.3, D - 1.3); } if (left(2)) put('glass', 1.6, 0.3); mess(2, 1.6, 0.3, 1.3); if (left(3)) { put('heap', W - 1.1, -1.6, Q); mess(3, W - 2.2, -1.6); }
+    mess(4, bx, -D + 3, 1.5); mess(5, -W + 1.9, 0.9); put('broken', -1.9, 1.9, 0.5); spot('door', 0, D - 0.9, 1.35); return { ...base, solids: [...solidsOf(items.filter((i) => !['webs', 'glass'].includes(i.type))), wall()], guests: [], host: null };
+  }
+  const seat = (x, z, yaw, up = false) => seats.push({ x, z, yaw, up }), rows = level > 2 ? [0.3, 3.1] : [level > 1 ? 1.5 : 1.2], from = -W + (level > 1 ? 4.6 : 4), to = W - (level > 1 ? 4 : 1.4), many = Math.max(2, Math.floor((to - from) / (set.seats === 'rounds' ? 2.2 : 2.7)) + 1);
+  rows.forEach((z) => { for (let i = 0; i < many; i++) {
+    const x = from + (to - from) * i / Math.max(1, many - 1); if (z > D - 3.6 && Math.abs(x) < 1.7) continue; // the way in
+    if (set.seats === 'rounds') { put('round', x, z); for (const s of [-1, 1]) { put('stool', x, z + s * 0.85); seat(x, z + s * 0.85, s > 0 ? Math.PI : 0); } }
+    else { const b = set.seats === 'booths'; put(b ? 'booth' : 'table', x, z); for (const s of [-1, 1]) { put(b ? 'sofaback' : 'bench', x + s * 0.88, z, b ? -s * Q : 0); for (const k of [-0.4, 0.4]) seat(x + s * 0.86, z + k, -s * Q); } }
+  } });
+  for (const x of [-2.1, -1.1, 0.1]) put('stool', bx + x, -D + 2.85); spot('counter', bx, -D + 3, 2.3); spot('fire', -W + 1.9, 0.9, 1.2);
+  put('jukebox', W - 0.4, -D + 1.1, -Q); if (who.mine) { spot('jukebox', W - 1.35, -D + 1.1, 1); put('ledger', -W + 0.8, -D + 2.2, Q); spot('ledger', -W + 1.8, -D + 2.5, 1.1); }
+  if (set.game === 'darts') put('darts', W - 0.15, 1.2, -Q); else if (set.game === 'foos') put('foos', W - 1.6, D - 1.2); else if (set.game === 'pool') put('pool', W - 2, D - 1.6);
+  if (set.stage !== 'none') put('podium', W - 1.3, -0.9, -Q, { band: set.stage === 'band' }); if (set.corner !== 'none') put(set.corner, -W + 0.75, D - 0.75); spot('door', 0, D - 0.9, 1.35);
+  // Guests: some at the tables, some on their feet; at a party most of them dance
+  const guests = [], order = seats.map((s) => [rnd(), s]).sort((a, b) => a[0] - b[0]).map(([, s]) => s), n = Math.min(stop.crowd, 16), sit = Math.min(order.length, Math.round(stop.party ? n * 0.3 : n * 0.85)), solids = [...solidsOf(items), wall()];
+  for (const s of order.slice(0, sit)) guests.push(s); const free = (x, z) => Math.abs(x) < W - 0.7 && Math.abs(z) < D - 0.7 && !(Math.abs(x) < 1.1 && z > D - 3.4) && solids.every((o) => Math.abs(x - o.x) > o.hw + 0.5 || Math.abs(z - o.z) > o.hd + 0.5) && spots.every((s) => s.what === 'counter' ? Math.abs(x - bx) > 1.9 || z > -D + 4.1 : Math.hypot(x - s.x, z - s.z) > 1) && guests.every((g) => Math.hypot(x - g.x, z - g.z) > 0.85);
+  for (let i = 0; i < 160 && guests.length < n; i++) { const x = (rnd() - 0.5) * (w - 2), z = (rnd() - 0.5) * (d - 2); if (free(x, z)) { guests.push({ x, z, yaw: rnd() * 6.28, up: true, dance: !!stop.party }); solids.push({ x, z, hw: 0.24, hd: 0.24, top: 1.8 }); } }
+  return { ...base, solids, guests, host: stop.waiter ? { x: bx, z: -D + 1.1, yaw: 0 } : null, bar: { x: bx, z: -D + 2.05 } };
 }
 /** A cave: not a room somebody built, but it opens and closes like one. */
 function caveOf(stop) {
@@ -37,6 +65,7 @@ const made = new Map();
 /** { kind, w, d, h, x, y, z, seed, items, solids, spots, guests, host } in metres; the door is in the middle of the +z side. */
 export function roomOf(stop) {
   if (stop.kind === 'home') return homeOf(stop);
+  if (stop.kind === 'mypub') return pubOf(stop);
   if (stop.kind === 'cave') return caveOf(stop);
   if (made.has(stop)) return made.get(stop);
   const kind = kindOfRoom(stop), [w, d, h] = SIZE[kind], W = w / 2, D = d / 2, seed = Math.abs(Math.round(stop.x * 7 + stop.z * 13)) + 1, rnd = mulberry32(seed), items = [], guests = [], spots = [];

@@ -1,6 +1,8 @@
 // Deterministic world: pure functions of (x, z) and a fixed seed. No rendering here.
 // Axes: +y is up, +z is downhill on Kronplatz with +x to the left. Units are metres.
 // The other mountains (areas.js) face other ways: each has a frame with v downhill and u to the left.
+import { PATHS, nearPath, onPath } from './avaline.js';
+import { PUSH, TRACKS as BOB_TRACKS, bobNear } from './bobline.js';
 import { AREAS, BRIDGES, LAKE, VALLEY, WILDS, levelName, TRACKS, DRAGS } from './areas.js';
 export const SEED = 20031027;
 export const WORLD = { halfW: 3200, minZ: -1700, maxZ: 8100, backZ: -1545, startZ: -1436, finishZ: 1330 };
@@ -280,6 +282,18 @@ const stripBox = (q, x, z) => { const { s, w } = onStrip(q, x, z); return boxDis
 function stripDist(x, z) { let d = Infinity; for (const q of STRIPS) if (Math.abs(x - q.mx) < NEAR_STRIP && Math.abs(z - q.mz) < NEAR_STRIP) d = Math.min(d, stripBox(q, x, z)); return d; }
 /** The strip a point lies on, or null. */
 export const stripAt = (x, z, more = 0) => STRIPS.find((q) => Math.abs(x - q.mx) < NEAR_STRIP && Math.abs(z - q.mz) < NEAR_STRIP && stripBox(q, x, z) <= more) || null;
+/** Cliffs to jump off: a level spine of combed snow that ends in the air. The middle of the edge, the way out over it, and where the track to it
+ *  leaves a run. Looked for once and written down; tests/fly.test.mjs checks them. */
+export const CLIFF = { L: 120, half: 11, comb: 7 };
+export const CLIFFS = Object.entries({ kronplatz: [500, -450, 0.393, 379, -565], jahorina: [-2045, 2525, 1.963, -2220, 2524], krvavec: [1870, 750, 4.32, 2025, 830], vogel: [-675, 2945, 3.142, -661, 3110], nassfeld: [-525, 5390, 0, -467, 5235], sillian: [625, 6595, 0, 587, 6415] })
+  .map(([area, [x, z, yaw, ...from]]) => ({ area, x, z, yaw, dx: Math.sin(yaw), dz: Math.cos(yaw), from }));
+const NEAR_CLIFF = CLIFF.L + 95;
+/** Metres past the edge (negative before it) and across. */
+export const onCliff = (q, x, z) => onStrip(q, x, z);
+function cliffDist(x, z) { let d = Infinity; for (const q of CLIFFS) if (Math.abs(x - q.x) < NEAR_CLIFF && Math.abs(z - q.z) < NEAR_CLIFF) { const { s, w } = onStrip(q, x, z); d = Math.min(d, boxDist(s, w, -CLIFF.L, 2, -CLIFF.comb, CLIFF.comb)); } return d; }
+/** The cliff whose spine a point is on, or null. */
+export const cliffAt = (x, z) => CLIFFS.find((q) => { if (Math.abs(x - q.x) > NEAR_CLIFF || Math.abs(z - q.z) > NEAR_CLIFF) return false; const { s, w } = onStrip(q, x, z); return s > -CLIFF.L && s < 4 && Math.abs(w) < CLIFF.half; }) || null;
+export const nearCliff = (x, z) => CLIFFS.some((q) => { if (Math.abs(x - q.x) > NEAR_CLIFF || Math.abs(z - q.z) > NEAR_CLIFF) return false; const { s, w } = onStrip(q, x, z); return s > -CLIFF.L - 6 && s < 75 && Math.abs(w) < (s < 14 ? CLIFF.half + 32 : 24); });
 /** Lift lines, bottom to top. */
 export const LIFT_LINES = [
   { name: 'KRONPLATZ I', kind: 'gondola', a: { x: -75, z: 1402 }, b: { x: -75, z: 8 } },
@@ -320,6 +334,7 @@ export const LINKS = [ // tracks across the benches: x, z, x, z, half width
   [-620, -40, -240, 5, 9], [-240, -30, 60, 15, 10], [60, -30, 222, 10, 10], [222, -35, 545, 10, 9],
   [-80, 20, -190, 100, 10], [-195, 650, -90, 720, 10], [-265, 700, 60, 735, 9], [60, 690, 222, 730, 9], [222, 690, 590, 735, 9],
   ...VALLEY,
+  ...CLIFFS.map((q) => [...q.from, q.x - q.dx * (CLIFF.L - 4), q.z - q.dz * (CLIFF.L - 4), 6]),
   ...LIFT_LINES.filter((l) => DRAGS.includes(l.kind)).map(({ a, b }) => [a.x, a.z, b.x, b.z, 4.5]), // the snow under a drag lift
   ...Object.values(TRACKS).flatMap(([id, half, ...pts]) => pts.slice(1).map((b, i) => { const a = areaById[id || 'kronplatz'], p = a.toWorld(...pts[i]), q = a.toWorld(...b); return [p.x, p.z, q.x, q.z, half]; })),
 ];
@@ -390,7 +405,7 @@ function linkDist(x, z) {
 }
 
 /** Combed snow: runs, park, links and the strips for parks. */
-export const combedDist = (x, z) => Math.min(nearestRun(x, z).dist, parkDist(x, z), linkDist(x, z), stripDist(x, z));
+export const combedDist = (x, z) => Math.min(nearestRun(x, z).dist, parkDist(x, z), linkDist(x, z), stripDist(x, z), cliffDist(x, z));
 
 export const lakeDist = (x, z) => (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) - 1) * LAKE.rz;
 
@@ -452,6 +467,30 @@ for (const q of STRIPS) {
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const k = S[j][i] / S[i][i]; for (let n = 0; n < 3; n++) S[j][n] -= k * S[i][n]; V[j] -= k * V[i]; }
   q.y = V.map((v, i) => v / S[i][i]);
 }
+for (const q of CLIFFS) { q.y = Infinity; for (let s = 0; s <= 32; s += 4) q.y = Math.min(q.y, naturalHeight(q.x - q.dx * (CLIFF.L - s), q.z - q.dz * (CLIFF.L - s)) + s * 0.085 + 0.4); } // never uphill on the way in
+/** The spine of a cliff: gently down on top, steep at both sides and a wall in front. */
+function cliffed(x, z, h) {
+  for (const q of CLIFFS) {
+    if (Math.abs(x - q.x) > NEAR_CLIFF || Math.abs(z - q.z) > NEAR_CLIFF) continue;
+    const { s, w } = onStrip(q, x, z), side = Math.abs(w) - CLIFF.half; if (s < -CLIFF.L || s > 16 || side > 32) continue;
+    const jag = noise2(x / 11, z / 11, 41) * 2.6 * smoothstep(5, 10, Math.abs(w)), k = smoothstep(-CLIFF.L, -CLIFF.L + 40, s) * (1 - smoothstep(3, 9.5, s + jag)) * (1 - smoothstep(0, 30, side + jag));
+    if (k > 0) h = mix(h, q.y - 0.085 * (s + CLIFF.L), k);
+  }
+  return h;
+}
+// The bob tracks: the snow under them is graded, a little below the ice. They follow the slope, never uphill, and begin almost level.
+for (const t of BOB_TRACKS) {
+  const h = t.x.map((x, s) => naturalHeight(x, t.z[s])), at = (s) => h[Math.max(0, Math.min(t.L, s))] - (s > t.L ? (s - t.L) * 0.1 : 0);
+  let y = h.map((_, s) => { let n = 0, w = 0; for (let d = -34; d <= 34; d += 2) { const c = Math.exp(-(d * d) / 500); n += c * at(s + d); w += c; } return n / w; });
+  for (let s = 1; s <= t.L; s++) y[s] = Math.min(y[s], y[s - 1] - 0.03); for (let s = PUSH + 10; s > 0; s--) y[s - 1] = Math.min(y[s - 1], y[s] + 0.045 + 0.09 * smoothstep(PUSH - 18, PUSH + 10, s));
+  for (let n = 0; n < 40; n++) y = y.map((v, s) => (s && s < t.L ? (y[s - 1] + 2 * v + y[s + 1]) / 4 : v)); t.y = y.map((v) => v + 0.75);
+}
+const yOf = (t, s) => { const i = Math.min(t.L - 1, Math.floor(s)); return mix(t.y[i], t.y[i + 1], s - i); };
+/** How much wider the level ground is: beside the start for the rings and the workshop, and around the finish for its houses. */
+function room({ t, s, w }) { const start = 1 - smoothstep(20, 34, s), fin = 1 - smoothstep(9, 24, Math.abs(s - t.finish)), end = smoothstep(t.L - 28, t.L - 16, s); return Math.max(11 * start * (w > 0 ? 1 : 0.8), 8 * fin, w > 0 ? 7 * end : 0); }
+function graded(x, z, h) { const n = bobNear(x, z); if (!n || n.d > 28) return h; const d = n.d - Math.min(Math.max(0, n.d - 4), room(n)); return d > 17 ? h : mix(yOf(n.t, n.s) - 0.75, h, smoothstep(4.6, 17, d)); }
+/** On, or close beside, a bob track. */
+export const nearBob = (x, z, far = 9) => { const n = bobNear(x, z); return !!n && n.d - room(n) < far; };
 const EDGE = 26; // over this many metres it runs out into the ground around, never into a run
 function shaped(x, z, h) {
   for (const q of STRIPS) {
@@ -460,7 +499,7 @@ function shaped(x, z, h) {
     const t = s / STRIP.L, k = (1 - smoothstep(0, EDGE, d)) * (d <= 0 ? 1 : smoothstep(0, 6, nearestRun(x, z).dist));
     h = mix(h, q.y[0] + q.y[1] * t + q.y[2] * t * (1 - t), k);
   }
-  return h;
+  return cliffed(x, z, graded(x, z, h));
 }
 export function getTerrainHeight(x, z) {
   let h = shaped(x, z, naturalHeight(x, z));
@@ -585,7 +624,7 @@ export const wild = [
   ...wildFeatures(31, 84, (rnd) => ({ x: -660 + rnd() * 1320, z: -1050 + rnd() * 2200 }), () => 0),
   ...areas.slice(1).flatMap((a, i) => wildFeatures(40 + i, 60, (rnd) => a.toWorld(-1150 + rnd() * 2300, -650 + rnd() * 1450), () => a.yaw)),
   ...WILDS.flatMap((w, i) => wildFeatures(50 + i, 45, (rnd) => ({ x: w.x0 + 200 + rnd() * (w.x1 - w.x0 - 400), z: w.z0 + 300 + rnd() * (w.z1 - w.z0 - 500) }), fall)),
-];
+].filter((f) => !nearCliff(f.x, f.z));
 /** The six legendary jumps, one hidden on every mountain: far from the runs, with a long clear run-in and landing. */
 export const legends = [
   ['kronplatz', 970, 275, 0.92], ['jahorina', -1885, 1596, 1.43], ['krvavec', 1913, 629, -1.46], ['vogel', 453, 2947, -3.12], ['nassfeld', -2387, 5579, 0.24], ['sillian', 277, 6505, -0.1],
@@ -593,7 +632,7 @@ export const legends = [
 const nearLegend = (x, z) => legends.some((f) => { if (Math.abs(x - f.x) > 150 || Math.abs(z - f.z) > 150) return false; const { s, w } = f.local(x, z); return s > -100 && s < 135 && Math.abs(w) < (s > f.L ? 12 : 9); });
 /** Mouths of the caves, facing down the slope: mountain, x, z, yaw. */
 export const CAVES = [['kronplatz', 337, -353, 1], ['jahorina', -1830.5, 2242.5, 0.74], ['krvavec', 2160, 946.5, 0.3], ['vogel', -363.5, 3869.5, 2.63], ['nassfeld', -540.5, 5536.5, 1.11], ['sillian', 609.5, 6679.5, -0.5]];
-const nearCave = (x, z) => CAVES.some(([, cx, cz, yaw]) => { const rx = x - cx, rz = z - cz; if (Math.abs(rx) > 32 || Math.abs(rz) > 32) return false; const s = rx * Math.sin(yaw) + rz * Math.cos(yaw), w = rx * Math.cos(yaw) - rz * Math.sin(yaw); return s > -17 && s < 22 && Math.abs(w) < 9; });
+export const nearCave = (x, z) => CAVES.some(([, cx, cz, yaw]) => { const rx = x - cx, rz = z - cz; if (Math.abs(rx) > 32 || Math.abs(rz) > 32) return false; const s = rx * Math.sin(yaw) + rz * Math.cos(yaw), w = rx * Math.cos(yaw) - rz * Math.sin(yaw); return s > -17 && s < 22 && Math.abs(w) < 9; });
 /** Christmas markets: mountain, u and v on it, on level snow beside the villages. */
 export const MARKETS = [['kronplatz', -245, 1410], ['jahorina', -90, 1070], ['krvavec', 5, 1055], ['vogel', -25, 1055], ['nassfeld', -65, 1405], ['sillian', 85, 1075]];
 export const squares = MARKETS.map(([area, u, v]) => areaById[area].toWorld(u, v));
@@ -692,7 +731,7 @@ function scatter(rnd, gx0, gx1, gz0, gz1) {
       if (c >= 0.62 && c <= 0.985) continue;
       const x = (gx + 0.1 + 0.8 * a) * CELL, z = (gz + 0.1 + 0.8 * b) * CELL, dense = c > 0.985 ? 0 : forestDensity(x, z) * 0.6 + 0.02;
       if (c <= 0.985 && c >= dense) continue;
-      if (offPiste(x, z) < 5 || nearLift(x, z) < 8 || blocked(x, z) || runOut(x, z) || nearLegend(x, z) || nearCave(x, z) || nearMarket(x, z)) continue;
+      if (offPiste(x, z) < 5 || nearLift(x, z) < 8 || blocked(x, z) || runOut(x, z) || nearLegend(x, z) || nearCave(x, z) || nearMarket(x, z) || nearCliff(x, z) || nearBob(x, z) || onPath(x, z, 3)) continue;
       if (c <= 0.985) {
         if (c >= dense * treeline(x, z)) continue;
         const s = 0.8 + d * 0.9;
@@ -732,6 +771,8 @@ export function natureAt(i, j) {
   return n;
 }
 
+for (const t of BOB_TRACKS) for (let s = 1; s < t.L; s += 2.5) { const i = Math.floor(s); addRound({ x: t.x[i], z: t.z[i], y: t.y[i] - 1, r: 1.75, top: 2.1 + 1.6 * Math.min(1, Math.abs(t.k[i]) * 34), kind: 'bob' }); } // nobody skis through the ice
+
 // ---- Zones ---------------------------------------------------------------
 const ZONES = {
   village: { name: 'SELO', note: 'podnožje planine', color: 0xffc531 },
@@ -745,6 +786,8 @@ for (const a of areas.slice(1)) {
   a.zone = { name: a.peak, note: `vrh, ${a.name} · ${altitude(a.start)} m`, color: 0xffffff };
   a.foot = { name: a.name, note: 'dolina, dućan i birtija', color: 0xffc531 };
 }
+const BOB_ZONES = Object.fromEntries(BOB_TRACKS.map((t) => [t.id, { name: 'BOB STAZA', note: t.name, color: 0x9fd8ff }]));
+const AVA_ZONES = PATHS.map((p) => ({ name: 'LAVINSKA PADINA', note: p.name, color: 0xffd21f }));
 const LAKE_ZONE = { name: 'JEZERO', note: 'zaleđeno, drži se pravca', color: 0x9fd8ff };
 for (const w of WILDS) w.zone = { name: w.name, note: 'bez staza, samo snijeg', color: 0x7fd6a0 };
 for (const q of STRIPS) q.zone = { name: 'SNOWPARK KRAJ KOLIBE', note: 'mjesto za tvoj park', color: 0xff4f9a };
@@ -762,9 +805,11 @@ export function zoneAt(x, z) {
   for (const s of STATION_ZONES) if (Math.hypot(x - s.p.x, z - s.p.z) < 17) return s.zone;
   if (parkDist(x, z) < 0) return ZONES.park;
   const strip = stripAt(x, z); if (strip) return strip.zone;
+  const bob = bobNear(x, z); if (bob && bob.d < 14) return BOB_ZONES[bob.t.id];
   const { run: r, dist, second } = nearestRun(x, z);
   if (dist < 0) return second < 0 ? null : r;
   if (offPiste(x, z) < 14) return null;
+  if (onPath(x, z)) return AVA_ZONES[nearPath(x, z).p.n];
   const wilds = !areas.some((a) => a.near(x, z)) && WILDS.find((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
   if (wilds) return wilds.zone;
   return forestDensity(x, z) * treeline(x, z) > 0.3 ? ZONES.forest : ZONES.wild;

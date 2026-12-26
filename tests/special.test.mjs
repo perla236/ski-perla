@@ -4,6 +4,7 @@ import { Player, wrapAngle } from '../js/physics.js';
 import { Race, courses, courseAt, gridSpot, medal } from '../js/races.js';
 import { KIND } from '../js/special.js';
 import { stepHeli, stepSled, above, stands } from '../js/craft.js';
+import { flying, high, openCanopy, stepFly } from '../js/fly.js';
 import { contact, getTerrainHeight, offPiste, surfaceHeight } from '../js/world.js';
 import { stops } from '../js/places.js';
 import { racePay } from '../js/economy.js';
@@ -17,6 +18,8 @@ function keys(p, c, g, next, slow) {
   let to = aim;
   if (c.kind !== 'heli') for (const turn of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]) { let ok = true; for (let s = 2; s < Math.min(d - 1, 9 + p.speed * 1.1) && ok; s += 1.2) { const x = p.pos.x + Math.sin(aim + turn) * s, z = p.pos.z + Math.cos(aim + turn) * s; if (contact(x, surfaceHeight(x, z) + 0.4, z, 1.1)) ok = false; } if (ok) { to = aim + turn; break; } }
   const e = wrapAngle(to - p.yaw), steer = p.mode === 'air' ? 0 : clamp(e * 3, -1, 1);
+  if (p.mode === 'fly') { const up = p.pos.y + 1 - g.y, time = d / Math.max(10, Math.hypot(p.vel.x, p.vel.z)), rate = up / Math.max(1, time), low = high(p), seen = [0.5, 0.9, 1.3].some((s) => contact(p.pos.x + p.vel.x * s, p.pos.y + p.vel.y * s, p.pos.z + p.vel.z * s, 1.5)); if (seen) return { ...none, steer: clamp(e * 2.2, -1, 1), back: true }; return { ...none, steer: clamp(e * 2.2, -1, 1), fwd: rate > (slow ? 6.4 : 4.4) && low > 7 && Math.abs(e) < 0.6, back: rate < 1.6 && low < 60 || low < 4 }; }
+  if (c.kind === 'wing') return { ...none, steer: clamp(wrapAngle(c.start.yaw - p.yaw) * 3, -1, 1), fwd: p.speed < 6 };
   if (c.kind === 'heli') { const high = p.pos.y + 1 - g.y, time = d / Math.max(12, p.speed), rate = high / Math.max(1.2, time - 0.6); return { ...none, steer, fwd: Math.abs(e) < 0.7 && !(Math.abs(high) > 14 && time < 1.6), jump: rate < -2.5, run: rate > 2.5 }; }
   if (c.kind === 'sled') { const want = Math.abs(e) > 0.5 ? 13 : 40; return { ...none, steer, fwd: p.speed < want, back: p.speed > want + 5 }; }
   return { ...none, steer, fwd: p.speed < 6 || (!slow && c.kind === 'jump' && p.speed < 15), back: p.speed > (c.kind === 'free' ? (slow ? 13 : 17) : slow ? 19 : 24) };
@@ -24,7 +27,7 @@ function keys(p, c, g, next, slow) {
 export function ride(c, slow = false) {
   const race = new Race(c, 0), p = new Player('ski'), s = gridSpot(c, 0); let falls = 0; p.placeAt(s.x, s.z); p.yaw = s.yaw; if (c.kind === 'sled' || c.kind === 'heli') seat(p, c.kind); if (s.y !== undefined) p.pos.y = s.y; race.started = true;
   while (!race.done && race.time < 420) {
-    const k = keys(p, c, race.gate, null, slow); if (c.kind === 'heli') stepHeli(p, DT, k); else if (c.kind === 'sled' && p.craft) stepSled(p, DT, k); else p.step(DT, k);
+    const k = keys(p, c, race.gate, null, slow); if (c.kind === 'heli') stepHeli(p, DT, k); else if (c.kind === 'wing' && (p.mode === 'fly' || p.mode === 'air' && high(p) > 6)) { if (!flying(p)) openCanopy(p, 'wing'); stepFly(p, DT, k); } else if (c.kind === 'sled' && p.craft) stepSled(p, DT, k); else p.step(DT, k);
     race.step(DT, p); if (p.mode === 'crash') { falls++; race.time += 3; const { x, z } = p.pos; p.craft = null; p.placeAt(x, z); p.yaw = Math.atan2(race.gate?.x - x, race.gate?.z - z) || 0; if (c.kind === 'sled') seat(p, 'sled'); } p.events.length = 0;
   }
   return { t: race.total, missed: race.missed, falls, done: race.done };

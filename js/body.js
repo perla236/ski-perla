@@ -32,7 +32,7 @@ export class Body {
     let n = 6;
     if (reason.startsWith('Pogodila te gruda')) return this.lose(3);
     if (reason.startsWith('Udarac')) n = 8 + 2 * Math.max(0, speed - 6);
-    else if (/doskok|visine/.test(reason)) n = 6 + 0.5 * speed;
+    else if (/doskok|visine|slijetanje|padobrana/i.test(reason)) n = 6 + 0.5 * speed;
     else if (reason.startsWith('Sudar')) n = 8;
     n = Math.round(clamp(n, 0, 75) * (1 - clamp(hold, 0, 60) / 100) * (helmet ? 1 : 1.2));
     return this.lose(n);

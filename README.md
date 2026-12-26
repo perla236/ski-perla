@@ -128,6 +128,30 @@ Na svakoj planini stoji jedna koliba (zelena kućica na karti i radaru). Dok nij
 - **Start:** igra počinje ispred kolibe (isključuje se pod Veličina), a u pauzi je gumb "U kolibu".
 - **Ekipa:** na istoj planini kolibu može imati više igrača. Na vratima biraš čiju posjećuješ. Unutra radi i nazdravljanje. Koliba se vidi dok je vlasnik u sobi.
 
+## Vlastita birtija
+
+Na svakoj planini stoji jedna zapuštena birtija (žuta krigla na karti i radaru). Na vratima (E) je kupiš za 5000 € ili preseliš svoju za 1200 €.
+
+- **Pospremanje:** kad je kupiš, unutra je mrak i nered. Obiđeš šest mjesta (daske, paučina, staklo, sanduci, pipa, kamin) i na svakom stisneš E. Zatim je veliko otvorenje, a Štef ostaje raditi za šankom.
+- **Blagajna:** lijevo od šanka. Tu vidiš ocjenu, uzimaš novac, slažeš jelovnik i cijene, biraš konobara (Štef, Marija, Luka) i uređuješ: stolovi, šank, igre, pozornica, disko kugla, zidovi i drugo.
+- **Veličine:** Gostionica (9000 €) dobije kat, terasu i mjesto za pozornicu, a Planinski dom (18 000 €) najveću salu.
+- **Zarada:** gosti dolaze ovisno o ocjeni, dobu dana i vremenu. Dok je konobar tu, birtija zarađuje i kad skijaš, ali samo dok igraš. Novac čeka u blagajni, koja ima granicu.
+- **Posao za šankom:** E za šankom, pa "Stani za šank". Smjena traje 75 sekundi. Tipke 1 do 8 ili dodir: piće držiš i pustiš kad dođe do crte, hrana se grije sama. Brzi i točni dobiju napojnicu, a birtija bolji glas.
+- **Tulum:** navečer od 18 do 5 sati, jednom po večeri. Svi u sobi dobiju poziv i s G dolaze ravno unutra. Traje tri minute, gosti plešu, a svaki prijatelj donosi zaradu i bolji glas.
+- **Glazba:** džuboks bira stanicu koja svira svima u tvojoj birtiji.
+- **Ekipa:** drugi mogu ući i naručiti s tvog jelovnika, a novac ide tebi. Tebi kuća časti. Birtija se vidi dok je vlasnik u sobi. U pauzi je gumb "U birtiju".
+
+## Pas bernardinac
+
+U svojoj kolibi (E za stolom, kartica Pas) možeš udomiti bernardinca za 800 €. Daš mu ime, izabereš dlaku i kupiš bačvicu, zvono, šal, prsluk ili božićnu kapu.
+
+- **Prati te**: trči uz tebe, sjedne kad staneš, legne kad dugo stojiš. Na žičari i gondoli sjedi kraj tebe. Kad si prebrz, kad letiš ili se utrkuješ, malo zaostane pa te sam nađe.
+- **Traži**: tipka Y (na mobitelu Geste pa Pas, traži!). Vodi te do najbližeg zvona ili špilje koju još nemaš, čeka te ako zaostaneš i laje na mjestu. Ista tipka ga zove natrag. I sam javi kad je nešto blizu.
+- **Mazi ga**: E kad stojiš uz njega, stamina +20. Ako nosi bačvicu, a ozlijeđen si, u njoj je čaj za zdravlje.
+- **Ski pomoć**: otrči do unesrećenog i grije ga, pa mu se stanje upola sporije kvari. Neki pozivi su "zatrpan snijegom": zna se samo otprilike gdje, a pas ga nađe i iskopa. Bez psa ga nađeš lavinskim uređajem. S njim je plaća 15 % veća.
+- **Doma**: košara kraj kamina i kućica s njegovim imenom pred kolibom. Ako isključiš "Pas ide sa mnom", čuva kolibu.
+- **Ekipa** vidi tvog psa, što nosi i kako traži.
+
 ## Tajne na karti
 
 Na svakoj od šest planina čeka osam tajni, a uz njih i yeti: ukupno 49. Popis i naputke imaš u Izazovima, kartica Tajne.
@@ -147,6 +171,66 @@ Tajne se spremaju uz profil. Ekipa u chatu vidi što je tko našao.
 - **Vlastite rakete**: tipka Z ili gumb Raketa. Vide ih svi u sobi.
 - **Spust s bakljama**: jednom u noći, malo prije ponoći, svaki put na drugoj planini. G vodi na start. Kolona od 14 skijaša vozi do sajma, a plaća se prema tome koliki si dio spusta ostao u koloni.
 - **Badnjaci**: vatra na svakom sajmu i na startu svakog spusta. Skini skije i stani uz nju: vraća staminu i zdravlje, s društvom daje i XP. E dodaje badnjak pa vatra bukne svima.
+
+## Skrivača
+
+Izazovi, kartica s dvobojima, pa Skrivača. Ekipa u sobi dobije poziv i ulazi s G, a botovi popune do šestero (najviše 8 igrača). Igra se pješice, u selu ili šumi na planini na kojoj si, unutar zastavica.
+
+- **Skrivanje:** tragač žmiri 25 sekundi. E te pretvori u snjegovića, jelkicu, bačvu, sanduk ili stog sijena, a svaki novi E je druga maska. Ispred vrata kuće E te sakrije unutra. Čim kreneš, maska pada.
+- **Traženje:** traje dvije minute. E pregledava stvari i kuće. Među ukrasima se netko skriva, a prava maska se svakih nekoliko sekundi malo zatrese. Krivi pogodak ruši ukras i troši vrijeme. Tko stoji na otvorenom, dovoljno je doći do njega.
+- **Pas:** četiri puta u partiji nanjuši nekoga i kopa u blizini. Tragač ga vidi i na radaru.
+- **Zvižduk:** Q (na mobitelu Zviždi) donosi 8 bodova, ali te svi čuju, a tragač dobije približno mjesto.
+- **Nađeni pomažu tražiti**, pa nitko ne čeka kraj.
+- **Bodovi:** skrivač dobiva bod po sekundi i 40 ako ga ne nađu. Tragač dobiva 35 po nalasku i bonus za preostalo vrijeme. Pomagač dobiva 25 po nalasku. Tko traži, izmjenjuje se kad ista osoba pokreće igru.
+
+## Klubovi
+
+Izazovi, kartica Klub. Klub traži račun, a podaci su u Google tablici, pa u nju jednom treba staviti novu skriptu ([google/UPUTE.md](google/UPUTE.md), dio "Već imaš tablicu?").
+
+- **Osnivanje je besplatno.** Biraš ime, kraticu, oblik, podjelu, znak i boje grba te uzorak dresa. Klub je otvoren ili se ulazi sa šifrom. Najviše 30 članova.
+- **Dres** se nosi preko jakne, s grbom na prsima i leđima. Oprema i dalje vrijedi isto. Dres skidaš kvačicom u kartici Klub ili kad obučeš drugu jaknu. Uz ime igrača u sobi stoji kratica kluba.
+- **Ciljevi:** svaki tjedan tri zajednička, svaki s broncom, srebrom i zlatom (150, 300 i 600 €). Nagradu dobiva svaki član koji je taj tjedan nešto pridonio.
+- **Ljestvica:** bodovi sezone koje skupiš broje se i klubu. U ponedjeljak prva tri kluba dobivaju 800, 500 i 300 € po članu, ako je netko iza njih. Zastava pobjednika vijori u selu na svakoj planini.
+- **Poziv:** tko je u sobi s tobom, dobije poziv klikom na njegovo ime u kartici Klub.
+- **Vođa** mijenja grb i ulaz te izbacuje članove. Kad vođa ode, zamijeni ga član s najviše bodova, a prazan klub nestaje. Bodovi onih koji odu ostaju klubu.
+
+## Timske igre
+
+- **Sportsko jezero:** na zaleđenom jezeru su klizalište s golovima, tribinama i semaforom, te staza za biatlon sa streljanom. Na karti traži zelenu ikonu palice.
+- **Kako se kreće:** stani u zeleni krug i pritisni E, ili otvori L, kartica Dvoboji, pa Timske igre. Ekipa u sobi dobije poziv i ulazi tipkom G. Dok se čeka, G mijenja momčad. Prazna mjesta popune botovi, a X je izlaz.
+- **Hokej 3 na 3:** 2:30 igre, na svakoj strani i golman bot, kod izjednačenog zlatni gol. WASD kliže, Shift ubrzava, Space drži pa pusti za udarac (A ili D bira kut), Q dodaje ili traži pak. Jak sudar izbija pak.
+- **Biatlon:** osam natjecatelja u četiri para, tri kruga, gađanje ležeći pa stojeći. W odguruje, Shift je sprint, ali diže puls pa nišan više pleše. Mišem ili WASD ciljaš, Space puca. Svaki promašaj je kazneni krug.
+- **Štafeta:** tri momčadi po troje, jedna staza u tri dionice. Kreće s ploča na svakoj planini. Dok čekaš, gledaš suigrača; Space u trenutku kad stigne do crte daje brži start.
+- Tko je na snowboardu, za hokej i biatlon sam dobije skije, a poslije opet svoju dasku.
+
+## Bob četverosjed
+
+- **Dvije staze:** Kronplatz (istočno od staza, 1022 m do cilja) i Trebević 1984 na Jahorini. Obje imaju jedanaest imenovanih zavoja, startnu kućicu, rasvjetu i tribinu u cilju, a na karti su nacrtane svijetloplavo.
+- **Kako se kreće:** zeleni krug kraj startne kućice ili ispod cilja i E, ili L, kartica Dvoboji, Bob četverosjed. Ekipa u sobi dobije poziv i ulazi tipkom G, i to u **isti** bob. Dok se čeka, G mijenja mjesto: vozač, dva gurača, kočničar, pa drugi bobovi.
+- **Start:** Space u ritmu pulsa na dnu ekrana. Kad puls poroza ili piše USKOČI, još jednom Space. Tko zakasni, visi za bobom i usporava ga.
+- **Vožnja:** vozač s A i D drži bijelu oznaku na zelenom polju. Udarci u zid usporavaju, a prejak udarac prevrne bob, pa ga posada diže. Ostali se s A i D naginju u zavoj. Iza cilja kočničar koči (Space ili S).
+- **Protivnici:** botovi u drugim bobovima kreću prije vas, a pravi protivnici 11 s jedni za drugima. Tri međuvremena pokazuju razliku prema tvom rekordu. Vremena ulaze u rekorde ekipe kao i utrke.
+- **Tvoj bob:** plavi krug kraj starta je radionica: boja, druga boja, crtež, broj, skliznice i trup. Dijelovi imaju prednost i manu, a bob se koristi kad si ti vozač.
+
+## Noćni posao na ratraku
+
+- **Šest garaža**, po jedna u svakoj dolini (crvena ikona ratraka na karti). Od 18 do 6 h stani u crveni krug i pritisni E.
+- Dobiješ **nalog**: komad staze u blizini. Žuto na snijegu je još neuređeno. Plaća je oko 2,6 € za 100 m², a za 90 % naloga ide bonus 40 €. Zatim stiže sljedeći nalog.
+- W S gas i kočnica, A D skretanje (okreće se i na mjestu), **Space** diže i spušta frezu. Uz dignutu frezu je brži, ali ne uređuje. X završava smjenu.
+- **Trag vide svi u sobi**, i oni koji uđu kasnije. Traje 20 minuta i uređuje led, koricu i puder. Isti komad se plaća tek kad je trag gotovo nestao.
+- Prijatelj na istoj planini dobije isti nalog, pa radite zajedno. Može sjesti i kraj tebe.
+- Svaku noć po planinama voze i domaći ratraci. Brz udarac u ratrak je pad.
+
+## Padobran i speedriding
+
+- **Šest litica**, po jedna na svakoj planini, s rampom i vjetrokazom (narančasti padobran na karti). Do svake vodi uređen prilaz. Padobran i krilo tamo dobiješ na posudbu, E mijenja jedno za drugo.
+- **Skok:** zaleti se preko ruba na skijama, boardu ili pješice, pa Space (na mobitelu Otvori). Ako zakasniš, otvara se sam.
+- **Iz helića:** visoko iznad tla F (Iskoči) i padaš slobodnim padom. Radi i iz heli taxija.
+- **Let:** A i D skreću, W obrušava, S koči i diže. Kod slijetanja drži S. Space uz A ili D radi okret krilom.
+- **Mete:** šest krugova u dolinama. Što bliže sredini sletiš, to više: 150, 80, 40 ili 15 €.
+- **Tik uz padinu:** nizak i brz let skuplja bodove kao trik.
+- **Utrke krilom** kroz prstenove: Kronplatz, Krvavec, Vogel, Nassfeld i Sillian.
+- **Vlastito krilo** kupiš u dućanu pod Krilo (12 modela). Tipka 3 stavlja ga na leđa, pa skoči u vožnji i Space, bilo gdje na karti. F ga sklapa.
 
 ## Vlastiti snowpark
 
@@ -175,6 +259,28 @@ Blizu svake kolibe je utabana staza od 200 m s vratima parka (roza oznaka na kar
 - O mijenja vrijeme, a N pomiče sat za 3 sata. To su tipke za probu i vrijede samo na tvom računalu.
 - Radar dolje lijevo okreće se s kamerom: € dućan, šalica koliba, + ambulanta, strelica žičara, zastavica utrka, žute točke drugi igrači.
 - R mijenja radio postaje. Svu glazbu stvara sam program, nema tuđih pjesama. M gasi sav zvuk.
+
+## Lavine
+
+Na svakoj planini su dvije strme padine izvan staza (ukupno 12) na kojima snijeg može krenuti za tobom. Na ulazu stoje žute ploče i uže.
+
+- **Koliko je opasno**: broj od 1 do 5 piše na ploči, na karti (romb u boji) i kad uđeš na padinu. Raste nakon sniježenja i cijela soba ima isti. Kod 1 lavina ne kreće.
+- **Upozorenje**: prvo WHUMPF i pukotina u snijegu, tek onda lavina. Kreće samo na gornjoj polovici padine, i to dok se na njoj voziš, stojiš ili tvrdo doskočiš.
+- **Bijeg**: ravno dolje ili u stranu, bez oklijevanja. Tko pobjegne dobije novac, više kad je opasnije i kad je bilo tijesno. Padina se zatim smiri na 10 minuta.
+- **Zračni jastuk**: ruksaci ORTOVOX Avabag Ascent (razina 2), EVOC Patrol i MAMMUT Pro Airbag. E ga otvori dok lavina dolazi ili kad te već nosi, pa ostaneš na površini. Nova patrona je 30 € i stavi se sama kad uđeš u dućan, hitnu ili svoju kolibu.
+- **Zatrpan**: imaš zraka za 70 sekundi. Brzo stišći Space i iskopaj se sam, ili čekaj ekipu. Tvoj bernardinac te sam iskopa. Ako nitko ne stigne, spasi te ski pomoć kao kad se onesvijestiš.
+- **Traženje**: lavinski uređaj imaju svi. Kad je netko pod snijegom, na 80 metara počne pištati i pokazuje smjer i udaljenost. Na mjestu E i kopaj, ili pusti psa. Prijatelj vrijedi 180 €, a zatrpani skijaš kojeg lavina ponekad ostavi 150 €. J te prebaci blizu zatrpanog prijatelja.
+- Lavina te ne dira u utrkama, igrama, misijama, na žičari i u vozilu.
+
+## Divlje životinje i foto lov
+
+- **Tko živi gdje**: srne, jeleni, lisice, planinski zečevi i ris po šumama, divokoze i kozorozi iznad šume, suri orao iznad vrhova, velika ušara noću na suhom deblu. Svakih osam minuta izmjenjuju se jutarnje, dnevne i noćne vrste. Svi u sobi vide ista stada.
+- **Prišuljaj se**: pješice i polako, a s podignutim fotoaparatom hodaš najtiše. Trčanje, skije i motor čuju se daleko, a vjetar nosi tvoj miris: strelica uz natpis "Tiho!" pokazuje kamo puše. Kad se mjerač napuni, pobjegnu. Nakon tri bijega ih nema do sljedeće izmjene.
+- **Fotoaparat**: 4 ga podigne, kotačić ili Shift i Q zumiraju, razmak ili lijevi gumb slika. Na mobitelu gumbi Foto, Slikaj i Zum.
+- **Ocjena**: do pet zvjezdica za veličinu u kadru, mjesto, trenutak, svjetlo i krdo. Bolja slika plaća više, a ista životinja drugi put plaća samo razliku. Nova vrsta donosi još 150 €.
+- **Album**: pauza, Izazovi, Album. Najbolje slike ostaju na tom računalu, a zvjezdice u računu. Tu je i narudžba časopisa (dvostruka cijena i još 50 €) i lugarov popis, isti kao šapice na karti.
+- **Rijetki**: bijeli jelen i yeti. Nagrade za album su kaciga, jakna i ruksak Divljina.
+- **Pas**: "Pas, traži!" vodi do životinja i stane prije nego što ih preplaši.
 
 ## Karta i cilj
 - K (na mobitelu gumb Karta) otvara cijelu mapu. Kotačić ili dva prsta zumiraju, povlačenje pomiče.
@@ -249,6 +355,16 @@ Dvije gondole (selo, sredina, vrh) i pet sjedežnica, većinom sa sredine staza.
 - `js/homes.js`: parcele i čija je koliba; `js/homesave.js`: cijene i uređenje; `js/homeview.js`: izvana; `js/homeroom.js`: namještaj; `js/homepanel.js`: prozori; `js/trophies.js`: trofeji
 - `js/parksave.js`: elementi, cijene i slaganje snowparka; `js/parks.js`: koji park stoji i vožnja kroz njega; `js/parkview.js`: crtanje; `js/parkpanel.js`: prozor. Mjesta su `STRIPS` u `js/world.js`
 - `js/wintersave.js`: rakete i dar u profilu; `js/winter.js`: sajmovi, vatre, vatromet i pravila zimske noći; `js/winterfolk.js`: prodavači, gosti i kolona s bakljama; `js/winterview.js`: kako sve to izgleda.
+- `js/avaline.js`: padine na kojima ima lavina; `js/avalanche.js`: opasnost, lavina, zatrpavanje i traženje; `js/avaview.js`: kako to izgleda
+- `js/clubs.js`: klubovi i veza s tablicom; `js/clubsave.js`: grb, ciljevi i ono što se sprema; `js/clubpage.js`: kartica Klub; `js/crest.js`: crtanje grba; `js/clubview.js`: zastave prvaka
+- `js/hide.js`: pravila skrivača i botovi; `js/hidefield.js`: polja, ukrasi i putovi; `js/hideview.js`: maske i zastavice
+- `js/pubs.js`: gdje birtije stoje, čije su, zarada i tulum; `js/pubsave.js`: cijene, ocjena i gosti; `js/pubjob.js` i `js/pubbar.js`: posao za šankom; `js/pubview.js`: izvana; `js/pubroom.js`: iznutra; `js/pubpanel.js`: blagajna
+- `js/wildlife.js`: životinje, strah i bijeg; `js/wildmodel.js` i `js/wildview.js`: kako izgledaju; `js/photo.js`: fotoaparat, ocjena i album; `js/wildsave.js`: vrste, cijene i nagrade
+- `js/bobline.js`: trasa obje bob staze; `js/bobtrack.js`: oblik žlijeba i vožnja; `js/bob.js`: posada, start, botovi i dogovor među računalima; `js/bobsave.js`, `js/bobpanel.js`: vlastiti bob i radionica; `js/bobview.js`: izgled staza i boba
+- `js/teamgame.js`: tko igra i dogovor među računalima; `js/hockey.js`, `js/biathlon.js`, `js/relayrace.js`: pravila i botovi; `js/lakepark.js`: raspored na jezeru; `js/teamview.js`: izgled igrališta i opreme
+- `js/groom.js`: garaže, nalozi, plaća i domaći ratraci; `js/fresh.js`: što je svježe uređeno; `js/groomview.js`: trag, garaže i svjetla; `js/catmodel.js`: model ratraka
+- `js/fly.js`: let, pad, litice i mete; `js/flight.js`: tko što ima na leđima, poruke, jedriličari; `js/flyview.js`: krila, rampe i mete
+- `js/dogsave.js`: ime, dlaka i odjeća psa; `js/dog.js`: kako se ponaša; `js/dogmodel.js`: tijelo i pokreti; `js/dogview.js`: crtanje i otisci šapa
 - `js/secretsave.js`: što je nađeno, nagrade; `js/secrets.js`: mjesta i pravila tajni; `js/secretview.js`: zvona, ulazi, prepreke i otisci; `js/caves.js`: raspored špilja; `js/cavedraw.js`: špilje iznutra; `js/rockwork.js`: kamen, led, kristali; `js/yeti.js`: yeti
 - `js/rooms.js`: raspored soba; `js/interior.js`: njihov izgled; `js/relay.js`: posrednik; `js/lang.js`, `js/english.js`: jezik
 - `js/economy.js`: katalog, cijene, razine i hrana; `js/body.js`: zdravlje i stamina; `js/account.js`, `js/login.js`: računi; `js/panel.js`: dućan i inventar; `js/stops.js`: krugovi pred vratima

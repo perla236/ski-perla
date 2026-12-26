@@ -1,7 +1,8 @@
 // Money, levels, wearing gear, and what gear and food do. The goods themselves are in catalog.js.
 // Your own starter gear is neutral: it rides exactly as set in config.js.
-import { CATALOG, SLOTS, STATS, byId } from './catalog.js';
-export { CATALOG, SLOTS, STATS, byId };
+import { jerseyOf } from './clubsave.js';
+import { CATALOG, SLOTS, STATS, WING_STATS, byId } from './catalog.js';
+export { CATALOG, SLOTS, STATS, WING_STATS, byId };
 export const START_MONEY = 200, FAINT_COST = 40;
 /** The most all worn gear together can change one thing, in percent. */
 export const CAP = 15;
@@ -22,12 +23,12 @@ export function cleanGear(from) {
 export const cleanSets = (sets, owned) => [0, 1, 2].map((i) => (sets?.[i] && typeof sets[i] === 'object' ? cleanGear({ owned, gear: sets[i] }).gear : null));
 
 /** Editor rows that shop gear covers. */
-const COVERS = { helmet: ['head', 'lid', 'lid2'], goggles: ['goggles', 'glasses'], jacket: ['jacket', 'accent', 'pattern'], pants: ['pants', 'pantsStyle'], boots: ['boots'], gloves: ['gloves'], pack: ['pack', 'packColor'], ski: ['gear', 'gear2', 'gearArt'], board: ['gear', 'gear2', 'gearArt'] };
-export const covered = (p) => new Set(Object.entries(p.gear).filter(([slot, id]) => id !== 'own' && (slot === p.style || !['ski', 'board'].includes(slot))).flatMap(([slot]) => COVERS[slot]));
+const COVERS = { helmet: ['head', 'lid', 'lid2'], goggles: ['goggles', 'glasses'], jacket: ['jacket', 'accent', 'pattern'], pants: ['pants', 'pantsStyle'], boots: ['boots'], gloves: ['gloves'], pack: ['pack', 'packColor'], ski: ['gear', 'gear2', 'gearArt'], board: ['gear', 'gear2', 'gearArt'], wing: [] };
+export const covered = (p) => new Set(Object.entries(p.gear).filter(([slot, id]) => id !== 'own' && (slot === p.style || !['ski', 'board'].includes(slot))).flatMap(([slot]) => COVERS[slot]).concat(p.club?.on && p.club.crest ? COVERS.jacket : []));
 
 /** Looks with the worn gear on top. */
 export function wear(p, style = p.style, gear = p.gear, paint = p.paint) {
-  const look = { ...p.look, tagGear: null, tagJacket: null, tagLid: null, tagGoggles: null, tagPants: null, tagPack: null };
+  const look = { ...p.look, tagGear: null, tagJacket: null, tagLid: null, tagGoggles: null, tagPants: null, tagPack: null, tagWing: null, wing: null };
   for (const [slot, id] of Object.entries(gear)) {
     if (id === 'own' || ((slot === 'ski' || slot === 'board') && slot !== style)) continue;
     if (id === 'none') { if (slot === 'helmet') look.head = 'hair'; else if (slot === 'pack') look.pack = 'none'; else look.goggles = null; continue; }
@@ -37,16 +38,19 @@ export function wear(p, style = p.style, gear = p.gear, paint = p.paint) {
     else if (slot === 'jacket') Object.assign(look, { jacket: a, accent: b, pattern: it.shape, tagJacket: it.brand });
     else if (slot === 'pants') Object.assign(look, { pants: a, pantsStyle: it.shape, tagPants: it.brand });
     else if (slot === 'boots') look.boots = a; else if (slot === 'gloves') look.gloves = a;
+    else if (slot === 'wing') Object.assign(look, { wing: it.shape, wing1: a, wing2: b, tagWing: it.brand });
     else if (slot === 'pack') Object.assign(look, { pack: it.shape, packColor: a, tagPack: it.brand });
     else Object.assign(look, { gear: a, gear2: b, gearArt: it.shape, tagGear: it.brand });
   }
+  if (p.club?.on && p.club.crest && gear.jacket === p.gear?.jacket) Object.assign(look, jerseyOf(p.club.crest));
+  if (!look.wing) Object.assign(look, { wing: 'stripe', wing1: look.jacket, wing2: look.accent }); // a lent one goes with the jacket
   return look;
 }
 
 /** Percent changes added up, e.g. { speed: 3, turn: -2, ... }. Gear is capped; food (extra) comes on top. */
 export function bonuses(p, style = p.style, extra = null, gear = p.gear) {
   const sum = Object.fromEntries(Object.keys(STATS).map((k) => [k, 0]));
-  for (const [slot, id] of Object.entries(gear)) if (byId[id] && (slot === style || !['ski', 'board'].includes(slot))) for (const k in byId[id].stats) sum[k] += byId[id].stats[k];
+  for (const [slot, id] of Object.entries(gear)) if (byId[id] && slot !== 'wing' && (slot === style || !['ski', 'board'].includes(slot))) for (const k in byId[id].stats) sum[k] += byId[id].stats[k];
   for (const k in sum) { sum[k] = Math.max(-CAP, Math.min(CAP, sum[k])); if (extra?.[k]) sum[k] += extra[k]; }
   return sum;
 }

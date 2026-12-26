@@ -21,7 +21,7 @@ Nazivi gumba su na engleskom, u zagradi je kako otprilike pišu na hrvatskom.
 1. Gore, pokraj gumba **Run** (Pokreni), izaberi funkciju **postavi** i klikni **Run**.
 2. Google pita za dopuštenje: **Review permissions** → izaberi svoj račun.
 3. Piše da Google nije provjerio aplikaciju. To je zato što je skripta tvoja i nova. Klikni **Advanced** (Napredno) → **Go to … (unsafe)** → **Allow** (Dopusti).
-4. U tablici se pojave listovi `Igraci` i `Rekordi`. Skripta smije dirati samo tu tablicu, ništa drugo na tvom Driveu.
+4. U tablici se pojave listovi `Igraci`, `Rekordi`, `Klubovi` i `Clanovi`. Skripta smije dirati samo tu tablicu, ništa drugo na tvom Driveu.
 
 ## 4. Link
 
@@ -47,19 +47,20 @@ Zatim cijelu mapu ponovno stavi na GitHub Pages.
 
 ## Već imaš tablicu? Zamijeni samo skriptu
 
-Zajednički rekordi i duhovi trebaju novu skriptu. Računi ostaju kakvi jesu, a link ostaje isti.
+Klubovi (kao prije njih rekordi i duhovi) trebaju novu skriptu. Računi i rekordi ostaju kakvi jesu, a link ostaje isti.
 
 1. Otvori svoju tablicu, pa **Extensions → Apps Script**.
 2. Obriši sve iz velikog polja, zalijepi cijelu novu `google/skripta.gs` i klikni disketu.
 3. Gore desno **Deploy → Manage deployments** (Upravljanje implementacijama) → olovka.
 4. Pod **Version** izaberi **New version** (Nova verzija) → **Deploy**. Nemoj raditi "New deployment", jer bi dobio drugi link.
 
-Provjera: u igri otvori Izazovi → Rekordi. Više ne smije pisati da je skripta stara.
+Provjera: u igri otvori Izazovi → Klub. Više ne smije pisati da skripta ne zna za klubove. Listovi `Klubovi` i `Clanovi` pojave se sami.
 
 ## Dobro je znati
 
 - List `Rekordi` ima jedan redak po igraču i stazi. Ako netko ima sumnjiv rezultat, samo obriši cijeli taj redak.
 
+- List `Klubovi` ima redak po klubu, a `Clanovi` redak po igraču. Klub s ružnim imenom makneš tako da obrišeš sadržaj njegovog retka u `Klubovi`; članovi tada više nisu u klubu. Ostalo u ta dva lista ne diraj.
 - Računi koje već imate u pregledniku prijeđu u tablicu sami, prvi put kad se prijavite.
 - U tablici vidiš imena, iskustvo i novac. Lozinke ne vidiš, samo otisak iz kojeg se ne može pročitati.
 - Netko je zaboravio lozinku: ne može se vratiti. Obriši cijeli njegov redak pa može otvoriti novi račun s istim imenom, ali ispočetka. Ako se poslije prijavi na računalu gdje je igrao, uz staru lozinku, napredak s tog računala se vraća.

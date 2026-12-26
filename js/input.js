@@ -5,10 +5,11 @@ export class Input {
   constructor(canvas, { onMouse, onKey, onClick }) {
     this.held = new Set(); this.enabled = false; this.stick = null; this.mouse = true; // stick: thumb on a touch screen, see touch.js
     addEventListener('keydown', (e) => {
+      const code = /^Key[YZ]$/.test(e.code) && /^[yz]$/i.test(e.key) ? 'Key' + e.key.toUpperCase() : e.code; // Y and Z change places on our keyboards; what is printed on the key counts
       if (!this.enabled || e.ctrlKey || e.altKey || e.metaKey) return;
       if (KEYS[e.code]) { e.preventDefault(); this.held.add(e.code); if (e.code === 'KeyQ' && !e.repeat) this.packing = true; }
       if (e.code === 'Tab') e.preventDefault();
-      if (!e.repeat && (!KEYS[e.code] || ALSO.includes(e.code))) onKey(e.code);
+      if (!e.repeat && (!KEYS[e.code] || ALSO.includes(e.code))) onKey(code);
     });
     addEventListener('keyup', (e) => { this.held.delete(e.code); if (e.code === 'KeyQ') this.packing = false; });
     addEventListener('blur', () => this.held.clear());

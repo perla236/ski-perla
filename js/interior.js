@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { roomOf, isDeep } from './rooms.js';
 import { merge } from './scenery.js';
 import { painted, WOOD, PLASTER, STONE, METAL, CLOTH } from './surfaces.js';
+import { lean } from './sculpt.js';
 import { textPlane } from './buildings.js';
 import { buildParts, solid } from './figure.js';
 import { CATALOG, wear } from './economy.js';
@@ -11,6 +12,7 @@ import { Rider } from './rider.js';
 import { mulberry32 } from './world.js';
 import { GROUPS } from './homesave.js';
 import { homeFurniture } from './homeroom.js';
+import { pubFurniture, pubLook } from './pubroom.js';
 import { caveParts } from './cavedraw.js';
 
 const PI = Math.PI, box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), cyl = (a, b, h, x = 0, y = 0, z = 0, n = 16) => new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), ball = (r, x, y, z, n = 10) => new THREE.SphereGeometry(r, n, 7).translate(x, y, z);
@@ -40,18 +42,19 @@ export class Interior {
   constructor() { this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x0b0c12); this.room = null; this.time = 0; }
 
   open(stop, fine) {
+    const spare = this.spare = new Map(); if (this.room?.kind === 'mypub' && stop.kind === 'mypub') { this.closeBar(); for (const o of this.people) if (o.key) { const l = spare.get(o.key) || []; l.push(o.rider); spare.set(o.key, l); o.rider.root.removeFromParent(); } this.people = this.people.filter((o) => !o.key); } // the same guests, whatever was rearranged
     this.close();
-    const room = this.room = roomOf(stop), L = this.look = room.kind === 'home' ? homeLook(stop.set) : LOOKS[room.kind], g = this.group = new THREE.Group(); g.position.set(room.x, room.y, room.z); this.scene.add(g);
-    this.rnd = mulberry32(room.seed); this.parts = []; this.shine = []; this.people = []; this.flames = []; this.bulbs = [];
-    const cave = room.kind === 'cave'; if (cave) this.cave(room); else this.shell(room, L); for (const o of room.items) this[o.type]?.(o, room, L);
+    const room = this.room = roomOf(stop), L = this.look = room.kind === 'home' ? homeLook(stop.set) : room.kind === 'mypub' ? pubLook(stop) : LOOKS[room.kind], g = this.group = new THREE.Group(); g.position.set(room.x, room.y, room.z); this.scene.add(g);
+    this.fine = fine; this.key = null; this.rnd = mulberry32(room.seed); this.cold = room.kind === 'mypub' && !(stop.done >> 5 & 1); this.parts = []; this.shine = []; this.people = []; this.flames = []; this.bulbs = [];
+    const cave = room.kind === 'cave'; if (cave) this.cave(room); else this.shell(room, L); for (const o of room.items) this[o.type]?.(o, room, L); if (room.kind === 'mypub') this.pubDress(room, L);
     if (cave) { const rock = new THREE.Mesh(this.hull, painted()); rock.receiveShadow = true; g.add(rock); }
     const mesh = new THREE.Mesh(merge(this.parts), painted()); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
     const glow = new THREE.Mesh(merge(this.shine), this.glowMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); g.add(glow);
-    if (cave) this.caveLights(room, fine); else { this.lights(room, L, fine); this.folk(room); } return room;
+    if (cave) this.caveLights(room, fine); else { this.lights(room, L, fine); this.folk(room); } for (const l of spare.values()) for (const r of l) r.dispose(); return room;
   }
   close() {
     if (!this.room) return;
-    for (const p of this.people) p.rider.dispose();
+    this.closeBar(); this.pubClose(); for (const p of this.people) p.rider.dispose();
     this.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map && o.material.map !== outside) { o.material.map.dispose(); o.material.dispose(); } } if (o.isLight) o.dispose?.(); });
     this.host?.root.removeFromParent(); this.host = null; this.fireAt = null; this.group.removeFromParent(); this.room = null; this.people = []; this.flames = []; this.views = [];
   }
@@ -79,8 +82,8 @@ export class Interior {
       if (kind !== 'clinic' && kind !== 'shop') for (const s of [-1, 1]) for (let i = 0; i < 3; i++) this.add(o, [cyl(0.075, 0.095, 1.35, s * (ww / 2 + 0.02 - i * 0.1), -0.02, 0.15, 8), L.cloth, CLOTH]);
     };
     if (kind === 'shop') { pane(-4.6, D, PI, 2.6); pane(4.4, D, PI, 2.6); }
-    else { pane(-W * 0.55, D, PI); pane(W * 0.62, D, PI); if (kind !== 'home') pane(W, kind === 'clinic' ? -0.9 : 1.6, -PI / 2, 1.7); if (kind !== 'pub' && kind !== 'home') pane(-W, 0.4, PI / 2, 1.7); }
-    if (kind === 'pub' || kind === 'bakery' || kind === 'home') this.add(at, [new THREE.CylinderGeometry(1.5, 1.5, 0.02, 28).scale(1.25, 1, 0.8).translate(0, 0.012, 0.9), L.cloth, CLOTH], [new THREE.CylinderGeometry(1.2, 1.2, 0.024, 28).scale(1.25, 1, 0.8).translate(0, 0.013, 0.9), 0xe8dcc6, CLOTH], [new THREE.CylinderGeometry(0.9, 0.9, 0.028, 28).scale(1.25, 1, 0.8).translate(0, 0.014, 0.9), L.cloth, CLOTH]);
+    else { pane(-W * 0.55, D, PI); pane(W * 0.62, D, PI); if (kind !== 'home' && kind !== 'mypub') pane(W, kind === 'clinic' ? -0.9 : 1.6, -PI / 2, 1.7); if (!['pub', 'home', 'mypub'].includes(kind)) pane(-W, 0.4, PI / 2, 1.7); }
+    if (kind === 'pub' || kind === 'bakery' || kind === 'home' || (kind === 'mypub' && w > 13)) this.add(at, [new THREE.CylinderGeometry(1.5, 1.5, 0.02, 28).scale(1.25, 1, 0.8).translate(0, 0.012, 0.9), L.cloth, CLOTH], [new THREE.CylinderGeometry(1.2, 1.2, 0.024, 28).scale(1.25, 1, 0.8).translate(0, 0.013, 0.9), 0xe8dcc6, CLOTH], [new THREE.CylinderGeometry(0.9, 0.9, 0.028, 28).scale(1.25, 1, 0.8).translate(0, 0.014, 0.9), L.cloth, CLOTH]);
     // Coloured bulbs under the ceiling
     if (kind === 'pub') for (let i = 0; i < 26; i++) { const t = i / 25, z = -D + 2.6, sag = 0.3 * Math.sin(t * PI * 5) ** 2; this.lit(at, [ball(0.045, -W + 0.3 + t * (w - 0.6), h - 0.42 - sag, z + 2.6 * Math.sin(t * PI)), [0xffc531, 0xff5a4a, 0x59d98a, 0x5ab8ff][i % 4]]); }
     if (kind === 'pub') { // old skis, antlers and pictures
@@ -118,9 +121,9 @@ export class Interior {
   fire(o, { h }) {
     this.add(o, [box(2.3, 1.35, 0.9, 0, 0.67, -0.05), 0x8b8f99, STONE], [box(1.5, h - 1.35, 0.7, 0, 1.35 + (h - 1.35) / 2, -0.12), 0x9a9ea8, STONE], [box(2.5, 0.14, 1.05, 0, 1.4, 0), 0x3a2417, WOOD], [box(1.15, 0.86, 0.03, 0, 0.52, 0.41), 0x14100e, 0], [box(2.3, 0.1, 0.5, 0, 0.05, 0.55), 0x8b8f99, STONE]);
     for (const [y, x, r] of [[0.19, -0.14, 0.2], [0.19, 0.17, -0.15], [0.3, 0, 0.08]]) this.add(o, [new THREE.CylinderGeometry(0.075, 0.075, 0.75, 8).rotateZ(PI / 2 + r).translate(x, y, 0.53), 0x4a2e1a, WOOD]);
-    this.lit(o, [box(1.0, 0.05, 0.1, 0, 0.13, 0.45), 0xff6a1a]);
+    if (!this.cold) this.lit(o, [box(1.0, 0.05, 0.1, 0, 0.13, 0.45), 0xff6a1a]);
     const mat = this.fireMat ??= new THREE.MeshBasicMaterial({ color: 0xffa33a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 7).translate(0, 0.27, 0), mat), s = (i - 2.5) * 0.15; m.position.set(o.x + 0.55, 0.22, o.z + s); this.group.add(m); this.flames.push(m); }
+    if (!this.cold) for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 7).translate(0, 0.27, 0), mat), s = (i - 2.5) * 0.15; m.position.set(o.x + 0.55, 0.22, o.z + s); this.group.add(m); this.flames.push(m); }
     for (const x of [-0.8, -0.45, 0.6]) this.mug({ x: o.x + 0.2, z: o.z - x, y: 1.47 }, 0xc7703a);
     for (let i = 0; i < 9; i++) this.add({ x: o.x + 0.1, z: o.z + 1.75, yaw: PI / 2 }, [new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8).rotateX(PI / 2).translate((i % 3 - 1) * 0.19, 0.1 + Math.floor(i / 3) * 0.17, 0), i % 2 ? 0x7a4e2e : 0x6b4226, WOOD]);
   }
@@ -189,19 +192,21 @@ export class Interior {
       this.add({ x, z }, [cyl(0.012, 0.012, 0.5, 0, h - 0.4, 0, 6), 0x15161c, 0], [new THREE.CylinderGeometry(0.08, 0.3, 0.2, 18, 1, true).translate(0, h - 0.72, 0), room.kind === 'clinic' ? 0xdfe8ea : 0xb8862d, METAL]);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: L.light, toneMapped: false })); bulb.position.set(x, h - 0.8, z); this.group.add(bulb);
     }
-    const key = add(new THREE.SpotLight(L.light, 60 * L.dim, 20, 1.15, 0.7, 1.6), w * 0.12, h - 0.15, d * 0.18); key.target.position.set(-w * 0.05, 0, -d * 0.08); this.group.add(key.target);
+    const key = add(new THREE.SpotLight(L.light, 60 * L.dim, 20, 1.15, 0.7, 1.6), w * 0.12, h - 0.15, d * 0.18); this.key = key; key.target.position.set(-w * 0.05, 0, -d * 0.08); this.group.add(key.target);
     if (fine) { key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; key.shadow.camera.near = 0.3; }
-    const f = room.items.find((o) => o.type === 'fire' || o.type === 'oven'); this.hot = f ? add(new THREE.PointLight(0xff7a2a, 9, 7, 1.7), f.x + (f.type === 'fire' ? 1 : 0), 0.7 + (f.type === 'oven' ? 0.5 : 0), f.z + (f.type === 'oven' ? 1.2 : 0)) : null;
+    const f = !this.cold && room.items.find((o) => o.type === 'fire' || o.type === 'oven'); this.hot = f ? add(new THREE.PointLight(0xff7a2a, 9, 7, 1.7), f.x + (f.type === 'fire' ? 1 : 0), 0.7 + (f.type === 'oven' ? 0.5 : 0), f.z + (f.type === 'oven' ? 1.2 : 0)) : null;
   }
 
   folk(room) {
-    const rnd = this.rnd, person = (o, look, p = {}) => {
-      const rider = new Rider(this.scene); rider.dress('ski', look); for (const k of ['skiL', 'skiR', 'poL', 'poR']) if (rider.parts[k]) rider.parts[k].visible = false;
-      const pos = new THREE.Vector3(room.x + o.x, room.y, room.z + o.z); this.people.push({ rider, turn: rnd() * 6, p: { mode: 'walk', onFoot: true, pos, vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), yaw: o.yaw, flip: 0, yawRate: 0, flipRate: 0, speed: 0, ...p } });
+    const mine = room.kind === 'mypub', rnd = mine ? mulberry32(room.seed + 99) : this.rnd, person = (o, look, p = {}) => {
+      const key = mine ? JSON.stringify(look) : '', old = this.spare.get(key)?.pop(); if (old) this.scene.add(old.root); // (a new pose follows at once)
+      const rider = old || new Rider(this.scene), was = lean.on; if (!old) { lean.on ||= mine; rider.dress('ski', look); lean.on = was; } // twenty of them: fewer corners, as in the crowd outside
+      rider.stowed = true; for (const k of ['skiL', 'skiR', 'poL', 'poR']) if (rider.parts[k]) rider.parts[k].visible = false; // their skis wait outside
+      const pos = new THREE.Vector3(room.x + o.x, room.y, room.z + o.z); this.people.push({ key, rider, turn: rnd() * 6, p: { mode: 'walk', onFoot: true, pos, vel: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), yaw: o.yaw, flip: 0, yawRate: 0, flipRate: 0, speed: 0, ...p } });
     };
-    const plain = { glasses: 'none', goggles: null, pack: 'none', hood: 'down' }, bare = () => { const l = { ...randomLook(rnd), ...plain }; if (['helmet', 'visor', 'ears'].includes(l.head)) l.head = rnd() < 0.5 ? 'beanie' : 'hair'; return l; };
-    if (room.host) person(room.host, { ...bare(), head: 'hair', pattern: 'block', cut: 'normal', neck: 'none', gloves: 0xe0ac7e, pants: 0x20242e, ...{ clinic: { jacket: 0xf4f7f9, accent: 0xd8202f }, shop: { jacket: 0x1c2434, accent: 0x19e0ff }, bakery: { jacket: 0xf4efe4, accent: 0xd98a3a }, pizzeria: { jacket: 0xf4efe4, accent: 0x2f7d46 }, pub: { jacket: 0x2f6b45, accent: 0xb3202c } }[room.kind] });
-    for (const g of room.guests) if (g.up) person(g, bare()); else { person({ ...g, x: g.x + Math.sin(g.yaw) * 0.36, z: g.z + Math.cos(g.yaw) * 0.36 }, bare(), { mode: 'lift', riding: true }); this.people.at(-1).p.pos.y += 0.03; } // guests are listed by their seat, riders stand at their feet
+    this.person = person; const plain = { glasses: 'none', goggles: null, pack: 'none', hood: 'down' }, bare = () => { const l = { ...randomLook(rnd), ...plain }; if (['helmet', 'visor', 'ears'].includes(l.head)) l.head = rnd() < 0.5 ? 'beanie' : 'hair'; return l; };
+    if (room.kind === 'mypub') { this.pubFolk(room, person, bare); if (!this.fine) room.guests.length = Math.min(room.guests.length, 9); } else if (room.host) person(room.host, { ...bare(), head: 'hair', pattern: 'block', cut: 'normal', neck: 'none', gloves: 0xe0ac7e, pants: 0x20242e, ...{ clinic: { jacket: 0xf4f7f9, accent: 0xd8202f }, shop: { jacket: 0x1c2434, accent: 0x19e0ff }, bakery: { jacket: 0xf4efe4, accent: 0xd98a3a }, pizzeria: { jacket: 0xf4efe4, accent: 0x2f7d46 }, pub: { jacket: 0x2f6b45, accent: 0xb3202c } }[room.kind] });
+    for (const g of room.guests) if (g.up) { person(g, bare()); if (g.dance) { const { p } = this.people.at(-1); p.gesture = this.people.length % 5 ? 5 : 4; } } else { person({ ...g, x: g.x + Math.sin(g.yaw) * 0.36, z: g.z + Math.cos(g.yaw) * 0.36 }, bare(), { mode: 'lift', riding: true }); this.people.at(-1).p.pos.y += 0.03; } // guests are listed by their seat, riders stand at their feet
     for (const o of room.items.filter((o) => o.type === 'doll')) { // shop window dolls wear the catalogue
       this.add({ x: o.x, z: o.z }, [cyl(0.55, 0.6, 0.14, 0, 0.07, 0, 24), 0x2a2f45, METAL]); const pickId = (slot) => { const l = this.goods(slot); return l[Math.floor(rnd() * l.length)]; }, gear = Object.fromEntries(['helmet', 'goggles', 'jacket', 'pants', 'boots', 'gloves'].map((s) => [s, pickId(s)]));
       person(o, wear({ look: { ...DEFAULT_LOOK, ...(rnd() < 0.5 ? { sex: 'woman', figure: 'waist' } : {}), hair: 'bald', skin: 0xe9edf5, mouth: 'none', pack: 'none' }, paint: {} }, 'ski', gear)); const last = this.people.at(-1); last.still = true; last.p.pos.y += 0.14;
@@ -214,11 +219,12 @@ export class Interior {
     const t = this.time += dt; for (const m of this.views) m.color.setScalar(0.06 + 0.94 * day).multiplyScalar(1 - 0.2 * storm);
     this.flames.forEach((m, i) => { const k = 0.75 + 0.3 * Math.sin(t * (7 + i) + i * 2) + 0.2 * Math.sin(t * 17 + i * 5); m.scale.set(0.9 + 0.2 * Math.sin(t * 9 + i), k * (1.1 - Math.abs(i - 2.5) * 0.16), 1); });
     if (this.hot) this.hot.intensity = 9 + 2 * Math.sin(t * 11) + 1.5 * Math.sin(t * 23 + 1);
-    this.host?.update(dt, { sit: true });
+    if (this.key?.castShadow && this.people.length > 9) { this.key.shadow.autoUpdate = false; this.odd = !this.odd; if (this.odd) this.key.shadow.needsUpdate = true; } // a full house: its shadows move every other picture
+    this.host?.update(dt, { sit: true }); if (this.room.kind === 'mypub') this.pubUpdate(dt);
     for (const o of this.people) { if (o.still) { if (!o.set) for (let i = 0; i < 20; i++) o.rider.animate(0.1, o.p, o.p.pos, 9.8); o.set = true; continue; } o.p.sip = o.p.mode === 'lift' && !o.p.toast && !o.p.gesture && Math.sin(t * 0.5 + o.turn) > 0.86; o.rider.animate(dt, o.p, o.p.pos, 9.8); }
   }
   /** Friends below the ground belong in here, with their names; everybody else outside. Names from another room do not shine through the walls. */
   sort(friends, outside) { for (const f of friends) { const home = isDeep(f.p.pos.y) ? this.scene : outside; for (const o of [f.rider.root, f.name.sprite, f.speech.sprite]) if (o.parent !== home) home.add(o); if (home === this.scene && this.room && (Math.abs(f.p.pos.y - this.room.y) > 6 || Math.abs(f.p.pos.x - this.room.x) > this.room.w || Math.abs(f.p.pos.z - this.room.z) > this.room.d)) f.name.sprite.visible = f.speech.sprite.visible = f.rider.root.visible = false; } }
 }
 const V = new THREE.Vector3();
-Object.assign(Interior.prototype, homeFurniture, caveParts);
+Object.assign(Interior.prototype, homeFurniture, pubFurniture, caveParts);

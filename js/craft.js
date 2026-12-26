@@ -10,18 +10,23 @@ export const KINDS = {
   sled: { name: 'Motorne sanjke', short: 'SANJKE', price: 50, time: 300, seats: 2, reach: 3.2 },
   heli: { name: 'Helikopter', short: 'HELIKOPTER', price: 200, time: 240, seats: 4, reach: 5.5 },
   taxi: { name: 'Heli taxi', short: 'HELI TAXI', price: 0, time: 0, seats: 4, reach: 6.5 },
+  cat: { name: 'Ratrak', short: 'RATRAK', price: 0, time: 0, seats: 2, reach: 6 },
 };
-export const CODES = ['', 'sled', 'heli', 'taxi'];
+export const CODES = ['', 'sled', 'heli', 'taxi', 'cat', 'bob'];
+/** Drives on the snow and does not fly. */
+export const rolls = (kind) => kind === 'sled' || kind === 'cat';
 /** Hips of everyone aboard, from the middle of the vehicle: x left, y up, z ahead. The first is the driver. */
 export const SEATS = {
   sled: [[0, 0.82, -0.12], [0, 0.94, -0.72]],
   heli: [[0.42, 1.18, 1.02], [-0.42, 1.18, 1.02], [0.42, 1.18, -0.2], [-0.42, 1.18, -0.2]],
 };
 SEATS.taxi = SEATS.heli;
+SEATS.bob = [[0, 0.33, 0.42], [0, 0.35, -0.13], [0, 0.35, -0.68], [0, 0.35, -1.2]]; // the driver first, the brakeman last
+SEATS.cat = [[0.38, 1.98, 0.92], [-0.42, 1.98, 0.92]];
 /** Seat of whoever the vehicle belongs to; the taxi has a pilot of its own. */
 export const hostSeat = (kind) => (kind === 'taxi' ? 2 : 0);
 /** Seat of the n-th guest (from 0), or -1 when full. */
-export const guestSeat = (kind, n) => (kind === 'taxi' ? [3, 1] : kind === 'sled' ? [1] : [1, 2, 3])[n] ?? -1;
+export const guestSeat = (kind, n) => (kind === 'taxi' ? [3, 1] : rolls(kind) ? [1] : [1, 2, 3])[n] ?? -1;
 /** What is left of the rent comes back. */
 export const refund = (r) => (r && !r.duty && !r.own ? Math.max(0, Math.floor((r.left / KINDS[r.kind].time) * KINDS[r.kind].price)) : 0);
 
@@ -76,6 +81,41 @@ export function stepSled(p, dt, keys) {
     pos.y = h;
   }
   surfaceNormal(pos.x, pos.z, n2); p.up.lerp(n2, ease(c.air ? 1.5 : 11, dt)).normalize();
+}
+
+// ---- Snow groomer: slow, heavy, climbs anything and turns on the spot
+export const CAT = { work: 8, free: 11.5, back: 4, pull: 5.5, brake: 9, turn: 0.95, blade: 3.6, tiller: 3.9, half: 2.72 };
+/** Height of the tracks: they bridge what is short. */
+function tracks(x, z, yaw) { const sx = Math.sin(yaw) * 1.7, sz = Math.cos(yaw) * 1.7; return Math.max(surfaceHeight(x, z), (surfaceHeight(x + sx, z + sz) + surfaceHeight(x - sx, z - sz)) / 2); }
+/** keys: { steer, fwd, back }; c.down: the tiller is on the snow. */
+export function stepCat(p, dt, keys) {
+  const { pos, vel } = p, c = p.craft;
+  p.prev.copy(pos); p.before = vel.length(); p.powder = false; p.skid = 0;
+  if (!c.air) {
+    n.copy(p.up); f.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)); f.addScaledVector(n, -f.dot(n)).normalize();
+    let go = vel.dot(f); const top = (c.down ? CAT.work : CAT.free) * (1 - 0.45 * clamp(f.y, 0, 0.7));
+    if (keys.fwd) go = go < top ? Math.min(top, go + CAT.pull * (go < 0 ? 2 : 1) * dt) : Math.max(top, go - 4 * dt);
+    else if (keys.back) go = go > 0.2 ? Math.max(0, go - CAT.brake * dt) : Math.max(-CAT.back, go - 4 * dt);
+    else go -= Math.sign(go) * Math.min(Math.abs(go), 5 * dt); // stands still on any slope
+    const rate = keys.steer * CAT.turn * (go < -0.5 ? -0.8 : 1 - 0.3 * clamp(go / CAT.free, 0, 1));
+    p.yawRate += (rate - p.yawRate) * ease(6, dt); p.yaw += p.yawRate * dt; p.braking = keys.back && go > 1; vel.copy(f).multiplyScalar(go);
+  } else { vel.y -= G * dt; p.yawRate *= Math.exp(-1.5 * dt); p.yaw += p.yawRate * dt; }
+  c.power += ((keys.fwd || keys.back || keys.steer ? 1 : 0.3) - c.power) * ease(3, dt);
+  pos.addScaledVector(vel, dt);
+  for (const o of [2.1, -2]) { // front and back
+    const sx = Math.sin(p.yaw) * o, sz = Math.cos(p.yaw) * o, hit = contact(pos.x + sx, pos.y + 0.6, pos.z + sz, 1.75); if (!hit) continue;
+    pos.x += hit.nx * hit.depth; pos.z += hit.nz * hit.depth; const into = -(vel.x * hit.nx + vel.z * hit.nz);
+    if (into > 0) { vel.x += hit.nx * into; vel.z += hit.nz * into; } if (into > 3) p.events.push({ type: 'bump', hard: into * 0.6 });
+  }
+  p.keepInWorld();
+  const h = tracks(pos.x, pos.z, p.yaw);
+  if (pos.y - h > (c.air ? 0 : 0.35)) c.air = true;
+  else {
+    if (c.air) { const impact = -vel.y; c.air = false; vel.y = 0; if (impact > 16) { pos.y = h; p.crash('Pretvrd doskok'); return; } if (impact > 3) p.events.push({ type: 'thud', hard: impact }); }
+    pos.y = h;
+  }
+  const a = surfaceHeight(pos.x + Math.sin(p.yaw) * 1.8, pos.z + Math.cos(p.yaw) * 1.8) - surfaceHeight(pos.x - Math.sin(p.yaw) * 1.8, pos.z - Math.cos(p.yaw) * 1.8), b = surfaceHeight(pos.x + Math.cos(p.yaw) * 1.5, pos.z - Math.sin(p.yaw) * 1.5) - surfaceHeight(pos.x - Math.cos(p.yaw) * 1.5, pos.z + Math.sin(p.yaw) * 1.5);
+  n2.set(-Math.sin(p.yaw) * a / 3.6 - Math.cos(p.yaw) * b / 3, 1, -Math.cos(p.yaw) * a / 3.6 + Math.sin(p.yaw) * b / 3).normalize(); p.up.lerp(n2, ease(c.air ? 1 : 7, dt)).normalize();
 }
 
 // ---- Helicopter
@@ -182,7 +222,7 @@ export function landing(x, z, { clear = 7, reach = 220, from = 0, off = -99 } = 
 }
 /** Where to step out beside a vehicle, as { x, z }. */
 export function beside(p, kind = p.craft.kind) {
-  for (const w of kind === 'sled' ? [1.5, -1.5, 2.4, -2.4] : [2.9, -2.9, 3.8, -3.8]) { const x = p.pos.x + Math.cos(p.yaw) * w, z = p.pos.z - Math.sin(p.yaw) * w; if (!contact(x, surfaceHeight(x, z), z, 0.5)) return { x, z }; }
+  for (const w of kind === 'cat' ? [3.1, -3.1, 4, -4] : kind === 'sled' ? [1.5, -1.5, 2.4, -2.4] : [2.9, -2.9, 3.8, -3.8]) { const x = p.pos.x + Math.cos(p.yaw) * w, z = p.pos.z - Math.sin(p.yaw) * w; if (!contact(x, surfaceHeight(x, z), z, 0.5)) return { x, z }; }
   return { x: p.pos.x, z: p.pos.z };
 }
 

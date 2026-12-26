@@ -1,5 +1,6 @@
 // A cabin of your own: what it can have, what it costs, and what is saved. Knows nothing about the mountain.
 import { HOMES } from './missionsave.js';
+import { cleanGuestDog, dogMessage } from './dogsave.js';
 import { cleanGuestPark, cleanPark, parkMessage } from './parksave.js';
 
 export const LEVELS = [null,
@@ -38,9 +39,9 @@ export function cleanHome(h) {
 export function cleanGuestHome(m) {
   if (!m || typeof m !== 'object' || !HOMES.includes(m.a) || !Number.isInteger(m.l) || m.l < 1 || m.l > TOP) return null;
   const list = (l, n, most) => Array.from({ length: n }, (_, i) => (Array.isArray(l) && Number.isInteger(l[i]) && l[i] > 0 ? Math.min(most, l[i]) : 0));
-  return { area: m.a, level: m.l, set: cleanSet(m.s, m.l), cups: list(m.t, 12, 3), medals: list(m.m, 3, 60), park: cleanGuestPark(m.p) };
+  return { area: m.a, level: m.l, set: cleanSet(m.s, m.l), cups: list(m.t, 12, 3), medals: list(m.m, 3, 60), park: cleanGuestPark(m.p), dog: cleanGuestDog(m.d) };
 }
-export const homeMessage = (h, cups, medals) => ({ k: 'ho', h: h && { a: h.area, l: h.level, s: Object.fromEntries(Object.entries(h.set).filter(([g, id]) => id !== first[g])), t: cups, m: medals, ...(h.park ? { p: parkMessage(h.park) } : {}) } });
+export const homeMessage = (h, cups, medals, dog = null) => ({ k: 'ho', h: h && { a: h.area, l: h.level, s: Object.fromEntries(Object.entries(h.set).filter(([g, id]) => id !== first[g])), t: cups, m: medals, ...(h.park ? { p: parkMessage(h.park) } : {}), ...(dog ? { d: dogMessage(dog) } : {}) } });
 export const owns = (h, g, id) => !GROUPS[g].list[id].price || h.have.includes(`${g}:${id}`);
 
 // ---- Buying. Each returns what is wrong, or ''.

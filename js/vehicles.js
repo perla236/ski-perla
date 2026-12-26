@@ -2,7 +2,7 @@
 import { garageAt } from './homes.js';
 import * as THREE from '../vendor/three.module.js';
 import { WORLD, clamp, surfaceHeight, surfaceNormal, contact } from './world.js';
-import { KINDS, hostSeat, guestSeat, refund, above, stepSled, stepHeli, flyTo, landing, beside, standAt } from './craft.js';
+import { KINDS, hostSeat, guestSeat, refund, above, rolls, stepCat, stepSled, stepHeli, flyTo, landing, beside, standAt } from './craft.js';
 import { numberOf } from './net.js';
 
 const WARN = 30, COOLDOWN = 45, UP = new THREE.Vector3(0, 1, 0);
@@ -12,7 +12,7 @@ const body = (kind, x, z, yaw) => ({ pos: new THREE.Vector3(x, surfaceHeight(x, 
 export class Vehicles {
   /** ctx: { player, profile, net, friends, guide, message(big, small, kind), say(text), save(), left(yaw), entered(), busy() } */
   constructor(ctx) { Object.assign(this, ctx); this.rental = null; this.taxi = null; this.host = null; this.wait = 0; this.told = ''; this.lost = 0; this.steer = 0; this.last = new THREE.Vector3(); }
-  get craft() { return this.player.craft || null; }
+  get craft() { const c = this.player.craft; return c && c.kind !== 'bob' ? c : null; } // a bob is ridden in bob.js
   get driving() { return !!this.craft && !this.host && this.craft.kind !== 'taxi'; }
   get mine() { return numberOf(this.net.id); }
 
@@ -30,7 +30,7 @@ export class Vehicles {
     if (kind === 'taxi' && !this.host) this.finish();
     const to = beside(p, kind);
     p.craft = null; p.riding = false; this.host = null; p.onFoot = foot; p.placeAt(to.x, to.z); p.yaw = yaw;
-    if (high > 0.8) { p.pos.y = p.prev.y = Math.max(y, p.pos.y); p.vel.copy(vel); if (foot) p.footAir = true; else p.mode = 'air'; }
+    if (high > 0.8 && kind !== 'cat') { p.pos.y = p.prev.y = Math.max(y, p.pos.y); p.vel.copy(vel); if (foot) p.footAir = true; else p.mode = 'air'; }
     this.left(yaw);
   }
   /** Forgets the seat after a jump elsewhere, a fall or a race. The player has been moved already. */
@@ -96,7 +96,7 @@ export class Vehicles {
   lift() {
     const { pos } = this.player;
     for (const f of this.friends.list) {
-      const c = f.here && f.p.craft; if (!c || c.host !== f.num || f.p.vel.length() > 3 || above(f.p) > 2) continue;
+      const c = f.here && f.p.craft; if (!c || c.kind === 'bob' || c.host !== f.num || f.p.vel.length() > 3 || above(f.p) > 2) continue;
       if (f.p.pos.distanceTo(pos) < KINDS[c.kind].reach && guestSeat(c.kind, this.guests(f.num).length) > 0) return f;
     }
     return null;
@@ -114,9 +114,9 @@ export class Vehicles {
     if (c?.race) return null;
     if (c) {
       const kind = KINDS[c.kind].name.toLowerCase();
-      if (this.host) return (c.kind === 'sled' ? p.speed < 3 : above(p) < 6 && p.speed < 12) ? { text: above(p) > 1 ? 'iskoči' : 'siđi', go: () => this.out() } : null;
+      if (this.host) return (rolls(c.kind) ? p.speed < 3 : above(p) < 6 && p.speed < 12) ? { text: above(p) > 1 ? 'iskoči' : 'siđi', go: () => this.out() } : null;
       if (c.kind === 'taxi') return { text: this.taxi.state === 'flying' ? 'preskoči let' : 'odustani', go: () => this.skip() };
-      return (c.kind === 'sled' ? p.speed < 3 && !c.air : !c.air) ? { text: `siđi (${kind})`, go: () => this.out() } : null;
+      return (rolls(c.kind) ? p.speed < 3 && !c.air : !c.air) ? { text: `siđi (${kind})`, go: () => this.out() } : null;
     }
     if (this.busy() || p.speed > 6) return null;
     const t = this.taxi, near = (q, kind) => Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < KINDS[kind].reach;
@@ -143,7 +143,8 @@ export class Vehicles {
     if (this.host) return;
     if (c.kind === 'taxi') { if (this.taxi.state === 'flying' && flyTo(p, dt, this.taxi.to)) this.arrived = true; else if (this.taxi.state !== 'flying') p.prev.copy(p.pos); return; }
     this.steer = keys.steer;
-    if (c.kind === 'sled') stepSled(p, dt, c.race || r?.left > 0 ? keys : { steer: keys.steer, fwd: false, back: true });
+    if (c.kind === 'cat') stepCat(p, dt, keys);
+    else if (c.kind === 'sled') stepSled(p, dt, c.race || r?.left > 0 ? keys : { steer: keys.steer, fwd: false, back: true });
     else if (c.race || r?.left > 0) stepHeli(p, dt, keys);
     else if (r) { r.end ??= landing(p.pos.x, p.pos.z, { reach: 600 }) || { x: p.pos.x, z: p.pos.z }; if (flyTo(p, dt, r.end)) r.done = true; }
   }
@@ -193,19 +194,19 @@ export class Vehicles {
   /** Everything to draw. at: where I am drawn this frame. */
   list(at) {
     const out = [], c = this.craft, r = this.rental, t = this.taxi, add = (key, b, kind, more) => out.push({ key, kind, pos: b.pos, yaw: b.yaw, up: b.up || UP, power: 0, steer: 0, ...more });
-    if (c && !this.host) add('me', { pos: at, yaw: this.player.yaw, up: this.player.up }, c.kind, { power: c.power, steer: this.steer });
+    if (c && !this.host) add('me', { pos: at, yaw: this.player.yaw, up: this.player.up }, c.kind, { power: c.power, steer: this.steer, down: !!c.down });
     if (r?.at) add('rental', r.at, r.kind);
     if (t && (t.state === 'coming' || t.state === 'waiting')) add('taxi', t.cab, 'taxi', { power: t.cab.craft.air ? 1 : 0.6 });
     for (const f of this.friends.list) {
-      if (f.here && f.p.craft?.host === f.num) add(f.peer.id, f.p, f.p.craft.kind, { power: f.p.craft.air || f.p.craft.kind === 'sled' ? 1 : 0.4, steer: clamp(f.p.yawRate, -1, 1) });
+      if (f.here && f.p.craft?.host === f.num && f.p.craft.kind !== 'bob') add(f.peer.id, f.p, f.p.craft.kind, { power: f.p.craft.air || rolls(f.p.craft.kind) ? 1 : 0.4, steer: clamp(f.p.yawRate, -1, 1), down: f.p.craft.kind === 'cat' && f.p.vel.length() > 1 });
       if (f.parked) add(f.peer.id + 'p', f.parked, f.parked.craft.kind, { power: f.parked.craft.kind === 'taxi' ? 0.6 : 0 });
     }
     return out;
   }
   /** My own vehicles for the maps. */
   /** How the arrows should lead: on duty always for the vehicle, also while you stand beside it. */
-  get way() { const kind = this.rental?.duty ? this.rental.kind : this.driving ? this.craft.kind : ''; return kind === 'sled' || kind === 'heli' ? kind : 'ski'; }
+  get way() { const kind = this.rental?.duty ? this.rental.kind : this.driving ? this.craft.kind : ''; return kind === 'cat' ? 'sled' : kind === 'sled' || kind === 'heli' ? kind : 'ski'; }
   marks() { const r = this.rental, t = this.taxi, o = []; if (r?.at) o.push({ x: r.at.pos.x, z: r.at.pos.z, name: 'tvoje vozilo' }); if (t?.state === 'waiting') o.push({ x: t.cab.pos.x, z: t.cab.pos.z, name: 'heli taxi' }); return o; }
   /** Line for the screen, or null. */
-  text() { const c = this.craft; if (!c) return null; return KINDS[c.kind].short + (this.host ? ` · ${this.host.peer.nick}` : c.kind === 'taxi' || c.race ? '' : this.rental?.duty ? ' · SKI POMOĆ' : this.rental?.own ? '' : ` · ${time(Math.max(0, this.rental?.left || 0))}`); }
+  text() { const c = this.craft; if (!c) return null; return KINDS[c.kind].short + (this.host ? ` · ${this.host.peer.nick}` : c.kind === 'taxi' || c.race ? '' : c.kind === 'cat' ? (c.down ? ' · FREZA' : '') : this.rental?.duty ? ' · SKI POMOĆ' : this.rental?.own ? '' : ` · ${time(Math.max(0, this.rental?.left || 0))}`); }
 }

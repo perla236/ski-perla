@@ -78,6 +78,7 @@ export class SnowSprayVFX {
   /** Behind a snowmobile and under a helicopter. */
   craft(dt, { kind, pos, yaw, power }, vel, s) {
     const h = pos.y - surfaceHeight(pos.x, pos.z), speed = vel.length();
+    if (kind === 'cat') { if (speed < 1) return; s.carry = (s.carry || 0) + Math.min(speed, 9) * 7 * dt * TUNE.spray; for (; s.carry >= 1; s.carry--) { const w = (Math.random() - 0.5) * 5, back = Math.random() < 0.8 ? -4.6 : 3.7; a.set(pos.x + Math.sin(yaw) * back + Math.cos(yaw) * w, pos.y + 0.1, pos.z + Math.cos(yaw) * back - Math.sin(yaw) * w); v.copy(vel).multiplyScalar(back > 0 ? 1 : 0.25); this.emit(a, v, 1.3, 1.4); } return; }
     if (kind === 'sled' ? h > 0.3 || speed < 2 : h > 13 || power < 0.7) { s.carry = 0; return; }
     s.carry = (s.carry || 0) + (kind === 'sled' ? Math.min(speed, 28) * 5 : 210 * (1 - h / 13)) * dt * TUNE.spray;
     for (; s.carry >= 1; s.carry--) {

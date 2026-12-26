@@ -1,7 +1,7 @@
 // Ride physics. No rendering, so it also runs under Node for tests.
 import { Vector3 } from '../vendor/three.module.js';
 import { PHYS, STYLES, TUNE, WALK } from './config.js';
-import { WORLD, START, PIPE, clamp, surfaceHeight, surfaceNormal, featureAt, contact, offPiste, nearestRun, areaAt } from './world.js';
+import { WORLD, START, PIPE, clamp, surfaceHeight, surfaceNormal, featureAt, contact, offPiste, nearestRun, areaAt, nearCliff } from './world.js';
 import { SkiSurfacePhysics } from './snow.js';
 import { keepInside } from './rooms.js';
 import './places.js'; // registers buildings, cars and lamps as obstacles
@@ -73,7 +73,7 @@ export class Player {
   }
 
   placeAt(x, z) {
-    this.inside = null;
+    this.inside = null; this.fly = null;
     this.pos.set(x, surfaceHeight(x, z), z);
     this.prev.copy(this.pos);
     this.vel.set(0, 0, 0);
@@ -101,7 +101,7 @@ export class Player {
   /** input: { steer: -1..1 (+ is left), fwd, back, jump } and, on foot, { run, camYaw } */
   step(dt, input) {
     this.prev.copy(this.pos); this.before = this.speed;
-    if (this.mode === 'crash' || this.mode === 'lift' || this.mode === 'drive') return;
+    if (this.mode === 'crash' || this.mode === 'lift' || this.mode === 'drive' || this.mode === 'fly' || this.mode === 'fall') return; // flying: fly.js
     if (this.mode === 'walk') { this.stepWalk(dt, input); return; }
     this.steer = approach(this.steer, input.steer, this.cfg.response * dt);
     this.updateJump(dt, input);
@@ -335,7 +335,7 @@ export class Player {
     if (moving) {
       const dir = (input.camYaw || 0) + Math.atan2(side, ahead);
       this.yaw += wrapAngle(dir - this.yaw) * (1 - Math.exp(-11 * dt));
-      want = input.run ? WALK.run : WALK.speed;
+      want = input.sneak ? 1.5 : input.run ? WALK.run : WALK.speed;
       f.set(Math.sin(dir), 0, Math.cos(dir));
       want *= clamp(1 + this.normal.dot(f) * 0.9, 0.45, 1.1); // slower uphill
     } else f.set(0, 0, 0);
@@ -360,7 +360,7 @@ export class Player {
         pos.y = h; vel.y = 0; this.footAir = false;
         if (fall > WALK.hardFall) return this.crash('Pad s visine');
       }
-    } else if (pos.y - h > 0.5) { this.footAir = true; vel.y = 0; }
+    } else if (pos.y - h > 0.5 || (pos.y - h > 0.1 && nearCliff(pos.x, pos.z))) { this.footAir = true; vel.y = 0; }
     else { pos.y = h; vel.y = 0; }
 
     for (let i = 0; i < 2; i++) {
@@ -385,7 +385,7 @@ export class Player {
     if (into <= 0) return;
     const hard = into > PHYS.treeCrash, bounce = hard ? 1.35 : 1;
     vel.x += c.nx * into * bounce; vel.z += c.nz * into * bounce;
-    if (hard) this.crash(HIT[c.kind]);
+    if (hard) this.crash(HIT[c.kind] || 'Udarac');
   }
 
   keepInWorld() {

@@ -11,7 +11,7 @@ export const CUPS = [
   cup('combo', 'COMBO', 'bodova u jednom combu', [2000, 8000, 25000], ({ records }) => records.mine.combo),
   cup('duels', 'DVOBOJI', 'pobjeda u dvobojima', [3, 15, 50], ({ p }) => p.career.wins),
   cup('league', 'LIGA', 'liga iznad bronce', [1, 2, 4], ({ p }) => p.career.rank),
-  cup('tag', 'LOVICE', 'pobjeda u lovicama', [1, 10, 30], ({ p }) => p.career.tagWins),
+  cup('tag', 'LOVICE', 'pobjeda u lovicama i skrivaču', [1, 10, 30], ({ p }) => p.career.tagWins + p.career.hideWins),
   cup('rivals', 'RIVALI', 'planina bez rivala', [1, 3, 6], ({ p }) => Object.values(p.missions.rivals).filter((n) => n >= STEPS).length),
   cup('rakija', 'RAKIJA', 'dostava rakije', [3, 15, 50], ({ p }) => p.missions.rakija),
   cup('tourist', 'TURISTI', 'turista dovedenih kući', [3, 15, 50], ({ p }) => p.missions.turist),

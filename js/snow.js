@@ -2,6 +2,7 @@
 // Groomed snow leaves the ride exactly as it is; every other kind is described as a change to it.
 import { clamp, smoothstep, noise2, offPiste, nearestRun, lakeDist, treeline, featureAt } from './world.js';
 import { TUNE } from './config.js';
+import { freshAt } from './fresh.js';
 
 export const KINDS = ['groomed', 'powder', 'moguls', 'ice', 'crust'];
 export const SNOW_NAMES = { groomed: '', powder: 'PUDER', moguls: 'GRBE', ice: 'LED', crust: 'KORICA' };
@@ -45,6 +46,8 @@ export function snowAt(x, z, out = {}) {
   if (off <= 0) out.kind = iceAt(x, z, off) > 0.5 ? 'ice' : featureAt(x, z)?.kind === 'moguls' ? 'moguls' : 'groomed';
   else if (crustAt(x, z) > 0.5 && off > 6) { out.kind = 'crust'; out.depth = 0.06; }
   else { out.kind = 'powder'; out.depth = depthAt(x, z, off) * (1 - 0.75 * packedAt(x, z)) * TUNE.powder; }
+  // Wherever a groomer has been the snow is firm, on the ice of a black run as well as in the woods.
+  if (out.kind !== 'groomed' && out.kind !== 'moguls' && freshAt(x, z) && lakeDist(x, z) > 0) { out.kind = 'groomed'; out.depth = 0; }
   return Object.assign(out, FEEL[out.kind]);
 }
 

@@ -3,30 +3,33 @@
 // Two ways of finding people run side by side; whoever is found twice is still one player.
 // Where two networks refuse a direct connection, the relay (relay.js) carries the messages instead.
 import { cleanLook, cleanNick } from './profile.js';
+import { cleanName, cleanTag, isId } from './clubsave.js';
 import { clamp, WORLD } from './world.js';
 import { CODES } from './craft.js';
 import { COUNT } from './gesture.js';
 import { BROKERS, TURN, joinRelay } from './relay.js';
 
-export const APP = 'skigame-7f3c19d2', ROOM = 'planina', PUBLIC = 'javna-planina', VERSION = 10;
+export const APP = 'skigame-7f3c19d2', ROOM = 'planina', PUBLIC = 'javna-planina', VERSION = 18;
 export const RATE = 50; // ms between position updates
 const DELAY = 130, SLOW = 125, SLOW_DELAY = 330, AHEAD = 250, MAX_PLAYERS = 24;
-const MODES = ['ground', 'air', 'crash', 'walk', 'lift', 'drive'];
+const MODES = ['ground', 'air', 'crash', 'walk', 'lift', 'drive', 'fall', 'fly'];
 const FLAGS = ['onFoot', 'footAir', 'jumpHeld', 'braking', 'tuck', 'pushing', 'airborne', 'riding', 'powder', 'board', 'manual', 'grinding'];
 const GRAB = 1 << 12; // the grab number sits above the flags
-const SIP = 1 << 15, GESTURE = 1 << 16, AIM = 1 << 19, TOAST = 1 << 20, TORCH = 1 << 21, WARM = 1 << 22;
+const SIP = 1 << 15, GESTURE = 1 << 16, AIM = 1 << 19, TOAST = 1 << 20, TORCH = 1 << 21, WARM = 1 << 22, SMALL = 1 << 23, SPORT = 1 << 24; // SMALL: the fast wing, not the big parachute
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const mix = (a, b, k) => a + (b - a) * k;
 
 /** A player's id as a number, to say in a few bytes whose vehicle someone is in. */
 export const numberOf = (id) => parseInt(id.slice(0, 12), 16);
 
+/** Seat in two bits, two bits of the kind, in the air, and the rest of the kind above. */
+const packCraft = (c) => { const k = CODES.indexOf(c.kind); return c.seat + (k & 3) * 8 + (c.air ? 32 : 0) + (k >> 2) * 64; };
 /** A rider's state as a short list of numbers. */
 export function pack(p, t) {
   let flags = 0;
   FLAGS.forEach((f, i) => { if (f === 'board' ? p.style === 'board' : p[f]) flags |= 1 << i; });
-  flags += (p.grab || 0) * GRAB + (p.sip ? SIP : 0) + (p.gesture || 0) * GESTURE + (p.aim ? AIM : 0) + (p.toast ? TOAST : 0) + (p.torch ? TORCH : 0) + (p.warm ? WARM : 0);
-  return [Math.round(t), MODES.indexOf(p.mode), flags, ...[p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z, p.up.x, p.up.y, p.up.z, p.yaw, p.flip, p.yawRate, p.flipRate].map(r3), p.craft ? CODES.indexOf(p.craft.kind) * 8 + p.craft.seat + (p.craft.air ? 32 : 0) : 0, p.craft ? p.craft.host : 0];
+  flags += (p.grab || 0) * GRAB + (p.sip ? SIP : 0) + (p.gesture || 0) * GESTURE + (p.aim ? AIM : 0) + (p.toast ? TOAST : 0) + (p.torch ? TORCH : 0) + (p.warm ? WARM : 0) + (p.fly?.kind === 'wing' ? SMALL : 0) + (p.sport || 0) * SPORT;
+  return [Math.round(t), MODES.indexOf(p.mode), flags, ...[p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z, p.up.x, p.up.y, p.up.z, p.yaw, p.flip, p.yawRate, p.flipRate].map(r3), p.craft ? packCraft(p.craft) : 0, p.craft ? p.craft.host : 0];
 }
 /** Null unless the message is a sane state; other people's data is never trusted. */
 export function unpack(a) {
@@ -34,8 +37,8 @@ export function unpack(a) {
   const s = { t: a[0], mode: MODES[a[1]] };
   FLAGS.forEach((f, i) => { s[f] = !!(a[2] & (1 << i)); });
   s.grab = clamp((a[2] >> 12) & 7, 0, 4);
-  s.sip = !!(a[2] & SIP); s.gesture = clamp((a[2] >> 16) & 7, 0, COUNT); s.aim = !!(a[2] & AIM); s.toast = !!(a[2] & TOAST); s.torch = !!(a[2] & TORCH); s.warm = !!(a[2] & WARM);
-  const kind = CODES[(a[16] >> 3) & 3];
+  s.sip = !!(a[2] & SIP); s.gesture = clamp((a[2] >> 16) & 7, 0, COUNT); s.aim = !!(a[2] & AIM); s.toast = !!(a[2] & TOAST); s.torch = !!(a[2] & TORCH); s.warm = !!(a[2] & WARM); s.small = !!(a[2] & SMALL); s.sport = clamp((a[2] >> 24) & 7, 0, 4);
+  const kind = CODES[((a[16] >> 3) & 3) + ((a[16] >> 6) & 3) * 4];
   s.craft = s.mode === 'drive' && kind && a[17] >= 0 ? { kind, seat: a[16] & 3, air: !!(a[16] & 32), host: a[17] } : null;
   if (s.mode === 'drive' && !s.craft) s.mode = 'walk';
   s.n = a.slice(3, 16);
@@ -161,7 +164,7 @@ export class Net {
       p = { id: m.id, ways: [], line: new Timeline(), spoke: -1e9, offset: null, busy: false };
       this.peers.set(p.id, p);
     }
-    p.nick = cleanNick(m.nick) || 'Skijaš'; p.look = cleanLook(m.look); p.style = m.style === 'board' ? 'board' : 'ski'; p.level = Number.isInteger(m.level) ? clamp(m.level, 1, 999) : 1;
+    p.nick = cleanNick(m.nick) || 'Skijaš'; p.look = cleanLook(m.look); p.style = m.style === 'board' ? 'board' : 'ski'; p.club = isId(m.club?.id) && cleanTag(m.club.tag) ? { id: m.club.id, name: cleanName(m.club.name), tag: cleanTag(m.club.tag) } : null; p.level = Number.isInteger(m.level) ? clamp(m.level, 1, 999) : 1;
     if (!known) {
       this.routes.set(key, p.id); p.ways.push({ link, peerId, key });
       p.ways.sort((a, b) => this.links.indexOf(a.link) - this.links.indexOf(b.link));

@@ -1,6 +1,6 @@
 // Tricks, balance and combo points. Watches the ride and never changes its numbers: it only
 // takes over A/D on a rail and W/S in a manual, where those keys keep the balance.
-import { clamp } from './world.js';
+import { clamp, surfaceHeight } from './world.js';
 
 export const GRABS = { ski: [null, 'Mute', 'Japan', 'Tail', 'Truck Driver'], board: [null, 'Indy', 'Melon', 'Tail', 'Rocket'] };
 const GRACE = 1.1;        // seconds on the snow before a combo is counted
@@ -51,11 +51,21 @@ export class Tricks {
   /** Runs after each ride step. */
   step(dt, p) {
     if (p.mode === 'crash') { this.lose(); this.clear(p); return; }
+    if (p.mode === 'fly' || p.mode === 'fall') { this.fly(dt, p); return; }
     if (p.mode === 'walk' || p.mode === 'lift' || p.mode === 'drive') { this.bank(); this.clear(p); return; }
     if (p.grab) this.grabs[p.grab] = (this.grabs[p.grab] || 0) + dt;
     for (const e of p.events) if (e.type === 'land') this.land(e, p);
     if (p.mode === 'ground' && !p.airborne) this.ground(dt, p); else if (p.mode === 'air') this.endHold();
     p.balance = this.balance;
+  }
+
+  /** Flying: rolls, and skimming the slope, which pays the more the lower and faster. */
+  fly(dt, p) {
+    this.grabs = {}; p.grab = 0; p.manual = p.grinding = false; p.balance = this.balance = 0; for (const e of p.events) if (e.type === 'roll') this.add('Barrel roll', 420);
+    const h = p.mode === 'fly' && !p.fly.snow && p.fly.open >= 1 ? p.pos.y - surfaceHeight(p.pos.x, p.pos.z) : 99, skim = this.hold?.kind === 'skim', near = h < (skim ? 11 : 8) && p.speed > 8;
+    if (this.hold && (!skim || !near)) { if (skim && this.hold.time < 1) this.hold = null; else this.endHold(); }
+    if (near) { this.hold ??= { kind: 'skim', name: 'Tik uz padinu', points: 0, time: 0 }; this.hold.time += dt; this.quiet = 0; this.hold.points += dt * p.speed * clamp(3.4 - h * 0.28, 0.6, 3); return; }
+    if (this.active && (this.quiet += dt) > GRACE * 2) this.bank();
   }
 
   land(e, p) {

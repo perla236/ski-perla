@@ -5,6 +5,7 @@ import { merge, hull } from './scenery.js';
 import { painted } from './surfaces.js';
 import { textPlane } from './buildings.js';
 import { SEATS, stands } from './craft.js';
+import { CatBody } from './catmodel.js';
 
 const box = (w, h, d, x = 0, y = 0, z = 0, rx = 0) => new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z);
 const tube = (r0, r1, l, x, y, z, sides = 14) => new THREE.CylinderGeometry(r0, r1, l, sides).rotateX(Math.PI / 2).translate(x, y, z); // r0 at the front
@@ -56,22 +57,24 @@ function models() {
 export class Model {
   constructor(scene, kind) {
     const k = models(), mesh = (g, m = k.paint, ...at) => { const o = new THREE.Mesh(g, m); o.position.set(...at); o.castShadow = m === k.paint; this.root.add(o); return o; };
-    this.scene = scene; this.kind = kind; this.root = new THREE.Group(); this.angle = 0; mesh(k[kind], k.paint, 0, 0, 0);
+    this.scene = scene; this.kind = kind; this.root = new THREE.Group(); this.angle = 0; scene.add(this.root);
+    if (kind === 'cat') { this.cat = new CatBody(this.root, k.paint, k.glass); this.signs = this.cat.signs; return; }
+    mesh(k[kind], k.paint, 0, 0, 0);
     if (kind === 'sled') this.skis = [1, -1].map((s) => mesh(k.ski, k.paint, s * 0.5, 0, 0.86));
     else {
       mesh(k.cabin, k.glass, 0, 0, 0); this.top = mesh(k.rotor, k.paint, 0, 3.1, -0.1); this.back = mesh(k.tail, k.paint, 0.2, 1.86, -5.05); this.disc = mesh(k.disc, k.blur, 0, 3.12, -0.1);
       if (kind === 'taxi') for (const s of [1, -1]) { const t = textPlane('HELI TAXI', 2.3, 0.42, { bg: '#ffc531', fg: '#15161c' }); t.position.set(s * 0.33, 1.72, -2.6); t.rotation.y = s * (Math.PI / 2 + 0.085 * s * s); t.scale.setScalar(0.8); this.root.add(t); this.signs = (this.signs || []).concat(t); }
     }
-    scene.add(this.root);
   }
   /** power: 0 standing .. 1 full; steer: -1..1 */
-  update(dt, pos, yaw, up, power = 0, steer = 0) {
+  update(dt, pos, yaw, up, power = 0, steer = 0, down = false) {
     this.root.position.copy(pos); this.root.quaternion.setFromUnitVectors(Y, up).multiply(q.setFromAxisAngle(Y, yaw));
+    if (this.cat) { this.cat.update(dt, pos, yaw, down, power); return; }
     if (this.skis) { for (const s of this.skis) s.rotation.y += (steer * 0.45 - s.rotation.y) * Math.min(1, dt * 10); return; }
     this.angle += dt * power * 27; this.top.rotation.y = this.angle; this.back.rotation.x = this.angle * 2.3;
     this.disc.visible = power > 0.75;
   }
-  dispose() { this.scene.remove(this.root); for (const s of this.signs || []) { s.geometry.dispose(); s.material.map.dispose(); s.material.dispose(); } }
+  dispose() { this.scene.remove(this.root); this.cat?.dispose(); for (const s of this.signs || []) { s.geometry.dispose(); s.material.map.dispose(); s.material.dispose(); } }
 }
 const Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = new THREE.Vector3();
 
@@ -81,16 +84,22 @@ export function seatAt(kind, seat, pos, yaw, up, out) {
   return out.set(x, y - 0.52, z + 0.38).applyQuaternion(q2.setFromUnitVectors(Y, up).multiply(q.setFromAxisAngle(Y, yaw))).add(pos);
 }
 const passenger = {};
-const settle = (p, more) => Object.assign(passenger, { mode: 'lift', riding: true, onFoot: true, driving: false, holding: false, footAir: false, airborne: false, fakie: false, grinding: false, manual: false, grab: 0, sip: false, flip: 0, yawRate: 0, flipRate: 0, speed: 0, vel: p.vel, style: p.style, yaw: p.yaw, up: p.up }, more);
+const settle = (p, more) => Object.assign(passenger, { sport: 0, mode: 'lift', riding: true, onFoot: true, driving: false, holding: false, footAir: false, airborne: false, fakie: false, grinding: false, manual: false, grab: 0, sip: false, flip: 0, yawRate: 0, flipRate: 0, speed: 0, vel: p.vel, style: p.style, yaw: p.yaw, up: p.up }, more);
 /** Draws a rider on a lift. In a cabin, or without gear on the feet, skis and boards are out of the way. */
 export function drawRide(rider, dt, p, pos, gravity, cabin) {
   const away = cabin || p.onFoot;
   if (away) { settle(p, { sip: p.sip }); rider.foot = 1; }
   rider.animate(dt, away ? passenger : p, pos, gravity); stow(rider, away);
 }
+/** One of the crew of a bob: running beside it, hanging on behind, or in his seat. */
+const BESIDE = [[0.62, -0.05], [-0.62, -0.05], [0.62, -0.95], [0.04, -2.25]];
+function drawBob(rider, dt, p, pos, gravity) {
+  const { seat, air, hang } = p.craft, speed = p.vel.length(); rider.foot = 1; stow(rider, true); if (!air) { settle(p, { sport: seat ? 6 : 5 }); rider.animate(dt, passenger, seatAt('bob', seat, pos, p.yaw, p.up, v), gravity); return; }
+  const [x, z] = hang ? [0, -2.75] : BESIDE[seat]; settle(p, { mode: 'walk', riding: false, speed, sport: hang ? 8 : 7 }); q2.setFromUnitVectors(Y, p.up).multiply(q.setFromAxisAngle(Y, p.yaw)); rider.animate(dt, passenger, v.set(x, hang ? -0.4 : 0.03, z).applyQuaternion(q2).add(pos), gravity);
+}
 /** Draws a rider sitting in a vehicle, with skis or board put away. */
 export function drawSeated(rider, dt, p, pos, gravity) {
-  const { kind, seat } = p.craft;
+  const { kind, seat } = p.craft; if (kind === 'bob') { drawBob(rider, dt, p, pos, gravity); return; }
   settle(p, { driving: kind === 'sled' && seat === 0, holding: kind === 'sled' });
   rider.foot = 1; rider.animate(dt, passenger, seatAt(kind, seat, pos, p.yaw, p.up, v), gravity);
   stow(rider, true);
@@ -105,7 +114,7 @@ export class Garage {
       let m = this.models.get(o.key);
       if (m && m.kind !== o.kind) { m.dispose(); m = null; }
       if (!m) this.models.set(o.key, (m = new Model(this.scene, o.kind)));
-      m.used = true; m.root.visible = o.pos.distanceTo(cam) < 1500; m.update(dt, o.pos, o.yaw, o.up || Y, o.power, o.steer);
+      m.used = true; m.root.visible = o.pos.distanceTo(cam) < 1500; m.update(dt, o.pos, o.yaw, o.up || Y, o.power, o.steer, o.down);
     }
     for (const [k, m] of this.models) { if (!m.used) { m.dispose(); this.models.delete(k); } m.used = false; }
     for (const s of this.stands) s.update(dt, list, cam);

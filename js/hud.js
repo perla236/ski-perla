@@ -33,7 +33,7 @@ export class Hud {
 
   /** Context hint such as "E: žičara". Empty hides it. */
   prompt(text) {
-    if (this.thumbs) text = text.replace(/^([EGVQ]): (.)/, (_, k, c) => { this.tap = 'Key' + k; return c.toUpperCase(); }); // on a phone the hint itself is the button
+    if (this.thumbs) text = text.replace(/^([EGVQ34]): (.)/, (_, k, c) => { this.tap = (/\d/.test(k) ? 'Digit' : 'Key') + k; return c.toUpperCase(); }); // on a phone the hint itself is the button
     if (text === this.hint) return;
     this.hint = text; $('prompt').textContent = text; $('prompt').hidden = !text;
   }
@@ -64,7 +64,7 @@ export class Hud {
   update(dt, p, ride) {
     const kmh = Math.round(p.speed * 3.6);
     if (kmh !== this.kmh) { this.kmh = kmh; $('speed').textContent = kmh; }
-    const tag = ride || [p.onFoot ? 'PJEŠICE' : STYLES[p.style].name, p.fakie && !p.airborne && p.mode !== 'crash' ? 'SWITCH' : '', p.mode === 'ground' && !p.onFoot ? (p.snow?.bury > 0.45 ? 'NAGNI SE NATRAG' : SNOW_NAMES[p.snow?.now.kind] || '') : ''].filter(Boolean).join(' · ');
+    const tag = ride || [p.onFoot ? 'PJEŠICE' : p.sport === 1 ? 'KLIZALJKE' : STYLES[p.style].name, p.fakie && !p.airborne && p.mode !== 'crash' ? 'SWITCH' : '', p.mode === 'ground' && !p.onFoot ? (p.snow?.bury > 0.45 ? 'NAGNI SE NATRAG' : SNOW_NAMES[p.snow?.now.kind] || '') : ''].filter(Boolean).join(' · ');
     if (tag !== this.shown) { this.shown = tag; $('gear').textContent = tag; }
     $('charge').style.transform = `scaleX(${p.charge})`;
     $('alt').textContent = Math.round((p.inside ? p.inside.stop.y : p.pos.y) + 1625) + ' m';

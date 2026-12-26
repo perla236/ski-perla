@@ -51,16 +51,26 @@ export function buildSettings(changed, openRide) {
 const CONTROLS = {
   'Vožnja': [['A D', 'zavoj'], ['W', 'zalet i spust'], ['S', 'kočenje'], ['Space', 'drži pa pusti za skok'], ['Shift', 'manual, ravnoteža W S'], ['1 2', 'skije, snowboard'], ['B', 'natrag na stazu'], ['Enter', 'natrag na vrh']],
   'U zraku': [['A D', 'rotacija'], ['W S', 'frontflip, backflip'], ['Q E C', 'grab'], ['Q + E', 'dvostruki grab'], ['A D', 'ravnoteža na railu']],
+  'Padobran i krilo': [['F', 'iskoči iz helića, u letu sklopi'], ['Space', 'otvori u zraku'], ['A D', 'skretanje'], ['W', 'obrušavanje'], ['S', 'kočenje i dizanje'], ['Space + A D', 'okret krilom'], ['3', 'krilo ili padobran na leđa']],
   'Planina': [['E', 'žičara, vučnica, utrka, dućan, koliba, ski pomoć'], ['F', 'skini ili stavi opremu'], ['Shift', 'trčanje pješice'], ['I', 'inventar'], ['K', 'karta i cilj'], ['V', 'heli taxi, u najmu produžetak'], ['G', 'uđi u utrku ili događaj'], ['X', 'odustani od utrke ili smjene'], ['L', 'izazovi, sponzori, dvoboji']],
-  'Vozila': [['E', 'uđi ili siđi, i kod prijatelja'], ['W S', 'gas i kočnica, heli naprijed i nazad'], ['A D', 'skretanje'], ['Space', 'heli gore'], ['Shift', 'heli dolje']],
-  'Ekipa i ostalo': [['Q', 'drži pa pusti: gruda, u birtiji nazdravi'], ['Miš', 'lijevi gumb gruda, desni geste'], ['C', 'geste i lovice'], ['Z', 'raketa sa sajma'], ['Tab', 'igrači i ljestvica'], ['T', 'chat'], ['J', 'skoči do ekipe'], ['U', 'replay i foto'], ['R', 'radio'], ['M', 'zvuk'], ['Esc', 'pauza'], ['H', 'pokaži ili sakrij kontrole'], ['O N', 'proba: vrijeme, +3 sata']],
+  'Vozila': [['E', 'uđi ili siđi, i kod prijatelja'], ['W S', 'gas i kočnica, heli naprijed i nazad'], ['A D', 'skretanje'], ['Space', 'heli gore, ratrak freza'], ['Shift', 'heli dolje']],
+  'Timske igre': [['W A S D', 'klizanje, u biatlonu odguravanje i skretanje'], ['Space', 'hokej: drži pa pusti za udarac, biatlon: pucaj'], ['Q', 'hokej: dodaj ili traži pak'], ['Shift', 'sprint'], ['G', 'druga momčad dok se čeka']],
+  'Foto lov': [['4', 'podigni ili spusti fotoaparat'], ['W A S D', 'šuljanje s fotoaparatom'], ['Kotačić', 'zum, može i Shift i Q'], ['Space', 'slikaj, može i lijevi gumb miša'], ['Y', 'pas nanjuši životinje']],
+  'Lavine': [['E', 'povuci zračni jastuk iz ruksaka'], ['Space', 'kopaj prema gore kad te zatrpa'], ['E', 'iskopaj onoga do koga te vodi uređaj'], ['K', 'na karti piše koliko je opasno']],
+  'Bob': [['Space', 'guraj u ritmu, pa uskoči'], ['A D', 'vozač upravlja, posada se naginje u zavoj'], ['Space S', 'kočničar koči iza cilja'], ['G', 'drugo mjesto u bobu dok se čeka'], ['E', 'radionica: boje i dijelovi']],
+  'Ekipa i ostalo': [['Q', 'drži pa pusti: gruda, u birtiji nazdravi'], ['Miš', 'lijevi gumb gruda, desni geste'], ['C', 'geste i lovice'], ['Y', 'pas: neka traži, ili natrag k tebi'], ['E', 'pomazi psa kad stojiš'], ['Z', 'raketa sa sajma'], ['Tab', 'igrači i ljestvica'], ['T', 'chat'], ['J', 'skoči do ekipe'], ['U', 'replay i foto'], ['R', 'radio'], ['M', 'zvuk'], ['Esc', 'pauza'], ['H', 'pokaži ili sakrij kontrole'], ['O N', 'proba: vrijeme, +3 sata']],
 };
 const THUMBS = {
   'Lijevi palac': [['◄ ►', 'zavoj, u zraku rotacija'], ['▲', 'zalet i spust, u zraku frontflip'], ['▼', 'kočenje, u zraku backflip'], ['◄ ►', 'ravnoteža na railu'], ['▲ ▼', 'ravnoteža u manualu']],
   'Desni palac': [['Skok', 'drži pa pusti'], ['Manual', 'drži u vožnji'], ['Trči', 'drži pješice'], ['Skini', 'oprema na leđa, u mjestu'], ['Pogled', 'povuci po praznom dijelu ekrana']],
+  'Timske igre': [['Šut', 'drži pa pusti'], ['Dodaj', 'suigraču, ili traži pak'], ['Sprint', 'drži'], ['Pali', 'palcem ciljaj, pa pucaj']],
+  'Foto lov': [['Foto', 'kad stojiš: podigni fotoaparat'], ['Zum', 'drži plus ili minus'], ['Slikaj', 'kad je životinja u kadru'], ['Joystick', 'šuljanje pješice']],
+  'Lavine': [['Natpis', 'dodirni ga: zračni jastuk ili kopanje'], ['Kopaj', 'tapkaj kad te zatrpa'], ['Karta', 'na njoj piše koliko je opasno']],
+  'Bob': [['Guraj', 'dodiruj u ritmu'], ['Uskoči', 'kad se gumb promijeni'], ['◄ ►', 'upravljaj ili se naginji'], ['Koči', 'kočničar iza cilja']],
   'U zraku': [['Grab', 'tri gumba, drži pa pusti prije doskoka'], ['Dvostruki', 'palac između prva dva']],
-  'Vozila': [['Joystick', 'gas, kočnica i skretanje'], ['Gore Dolje', 'visina helikoptera'], ['Natpis', 'ulazak, silazak i produženje najma'], ['Karta', 'odaberi cilj pa Heli taxi']],
-  'Ekipa': [['Gruda', 'drži pa pusti, u birtiji Živjeli'], ['Geste', 'mahni, pleši ili pokreni lovice'], ['Raketa', 'kad je imaš, sa sajma']],
+  'Vozila': [['Joystick', 'gas, kočnica i skretanje'], ['Gore Dolje', 'visina helikoptera'], ['Freza', 'na ratraku, digni ili spusti'], ['Natpis', 'ulazak, silazak i produženje najma'], ['Karta', 'odaberi cilj pa Heli taxi']],
+  'Padobran i krilo': [['Iskoči', 'iz helića visoko iznad tla'], ['Otvori', 'u zraku, kad je nešto na leđima'], ['▲ ▼', 'obrušavanje, kočenje i dizanje'], ['Okret', 'drži uz skretanje'], ['Krilo', 'svoje krilo na leđa']],
+  'Ekipa': [['Gruda', 'drži pa pusti, u birtiji Živjeli'], ['Geste', 'mahni, pleši, pokreni lovice ili pošalji psa'], ['Raketa', 'kad je imaš, sa sajma']],
   'Ostalo': [['Natpis', 'dodirni žičaru, utrku ili dućan kad se pojavi'], ['Karta', 'dodirni mjesto, strelice vode do njega'], ['Pauza', 'izazovi, replay i foto, inventar, igrači, ljestvica, povratak na stazu']],
 };
 /** thumbs: for a touch screen */

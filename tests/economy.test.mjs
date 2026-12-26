@@ -26,6 +26,7 @@ test('catalogue: sane items in colours other players accept', () => {
   for (const it of CATALOG) for (let n = 0; n < it.colors.length; n++) {
     const p = rich(); p.style = it.slot === 'board' ? 'board' : 'ski'; if (it.prize) { p.owned.push(it.id); p.gear[it.slot] = it.id; } else assert.equal(buy(p, it.id), ''); p.paint[it.id] = n;
     const look = wear(p); assert.deepEqual(cleanLook(JSON.parse(JSON.stringify(look))), look, it.id);
+    if (it.slot === 'wing') { assert.deepEqual([look.wing1, look.tagWing], [it.colors[n][0], it.brand]); continue; }
     assert.ok(covered(p).size && OPTIONS.some((o) => covered(p).has(o.key)));
   }
   for (const list of Object.values(MENUS)) for (const id of list) assert.ok(FOOD[id]);

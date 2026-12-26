@@ -17,6 +17,10 @@
 <canvas id="view"></canvas>
 
 <div id="fade"></div>
+<div id="finder" hidden><i></i><i></i><i></i><i></i><p><b></b><span translate="no"></span></p><u translate="no"></u></div>
+<div id="shutter"></div>
+<div id="shot" role="status" hidden><canvas width="480" height="320"></canvas><b></b><span translate="no"></span><em></em><small></small></div>
+<div id="buried" hidden><p>Zrak<u></u></p><p>Iskopano<i></i></p></div>
 <div id="hud" hidden>
   <div id="status"><div id="gear"></div><div id="alt"></div><div id="clock"></div><div id="money"></div>
     <div class="bar hp" title="Zdravlje"><i id="hpBar"></i></div><div class="bar st" title="Stamina"><i id="staminaBar"></i></div>
@@ -35,13 +39,18 @@
   <div id="touch" hidden>
     <div id="stick"><i id="knob"></i></div>
     <div id="touchTop"><button type="button" data-tap="KeyK">Karta</button><button type="button" data-tap="KeyT">Chat</button><button type="button" data-tap="KeyR">Radio</button><button type="button" data-tap="Escape" aria-label="Pauza" class="stop"><i></i><i></i></button></div>
-    <div id="touchPad"><b data-hold="Space" class="jump">Skok</b><b data-hold="ShiftLeft" class="run">Manual</b><b data-hold="KeyQ" class="g1" hidden></b><b data-hold="KeyE" class="g2" hidden></b><b data-hold="KeyC" class="g3" hidden></b><b data-hold="Snow" class="snow" hidden>Gruda</b><button type="button" data-tap="KeyC" id="gestTap" hidden>Geste</button><button type="button" data-tap="KeyZ" id="rocketTap" hidden>Raketa</button><button type="button" data-tap="KeyF" id="gearTap" hidden>Skini</button></div>
+    <div id="touchPad"><b data-hold="Space" class="jump">Skok</b><b data-hold="ShiftLeft" class="run">Manual</b><b data-hold="KeyQ" class="g1" hidden></b><b data-hold="KeyE" class="g2" hidden></b><b data-hold="KeyC" class="g3" hidden></b><b data-hold="Snow" class="snow" hidden>Gruda</b><button type="button" data-tap="KeyC" id="gestTap" hidden>Geste</button><button type="button" data-tap="KeyZ" id="rocketTap" hidden>Raketa</button><button type="button" data-tap="KeyF" id="gearTap" hidden>Skini</button>
+<button type="button" data-tap="Digit3" id="wingTap" hidden>Krilo</button><button type="button" data-tap="Digit4" id="photoTap" hidden>Foto</button></div>
   </div>
   <div id="aim" hidden><i></i></div>
+  <div id="bobHud" hidden><u></u><i></i><b></b></div>
+  <div id="fear" hidden><i></i><b>Tiho!</b><s><u></u></s></div>
+  <div id="beacon" hidden><i></i><b translate="no"></b></div>
   <button type="button" id="prompt" tabindex="-1" hidden></button>
 </div>
 
 <div id="splat"></div>
+<div id="blind"><p>Žmiriš i brojiš</p><b id="blindCount"></b></div>
 <div id="wheel" role="dialog" aria-label="Geste" hidden></div>
 
 <div id="tune" hidden>
@@ -82,6 +91,12 @@
   <div class="row"><button type="button" id="homeClose" class="small">Zatvori</button></div>
 </div>
 
+<div id="shift" hidden>
+  <div id="shiftTop"><div id="shiftTime"><i></i></div><b id="shiftCash"></b><button type="button" id="shiftOut" class="small">Gotovo</button></div>
+  <div id="shiftWants"></div><p id="shiftNote" role="status"></p><div id="shiftCards"></div>
+  <div id="shiftDone" role="dialog" aria-labelledby="shiftTitle" hidden><h2 id="shiftTitle">Kraj smjene</h2><b id="shiftStars"></b><p id="shiftSum"></p><div class="row"><button type="button" id="shiftMore" class="go">Još jedna</button><button type="button" id="shiftEnd" class="small">Dosta za danas</button></div></div>
+</div>
+
 <div id="rent" role="dialog" aria-labelledby="rentTitle" hidden>
   <h2 id="rentTitle">Najam vozila</h2><p id="rentMoney"></p>
   <button type="button" data-rent="heal" hidden><b></b><span></span></button>
@@ -94,7 +109,7 @@
 <div id="pause" role="dialog" aria-labelledby="pauseTitle" hidden>
   <div class="side"><h2 id="pauseTitle">Pauza</h2><p id="pauseNote"></p>
     <nav class="list" id="pauseNav">
-      <button type="button" id="goOn">Nastavi</button><button type="button" data-page="career">Izazovi</button><button type="button" id="pauseMap">Karta</button><button type="button" id="pauseReplay">Replay i foto</button><button type="button" id="pauseBag">Inventar</button><button type="button" data-page="players">Igrači</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" id="pauseQuit" hidden>Odustani od utrke</button><button type="button" id="pauseBoard" class="thumbs">Ljestvica</button><button type="button" id="pauseRun" class="thumbs">Natrag na stazu</button><button type="button" id="pauseHome" hidden>U kolibu</button><button type="button" id="pauseTop">Natrag na vrh</button><button type="button" id="toMenu">Glavni izbornik</button>
+      <button type="button" id="goOn">Nastavi</button><button type="button" data-page="career">Izazovi</button><button type="button" id="pauseMap">Karta</button><button type="button" id="pauseReplay">Replay i foto</button><button type="button" id="pauseBag">Inventar</button><button type="button" data-page="players">Igrači</button><button type="button" data-page="settings">Postavke</button><button type="button" data-page="controls">Kontrole</button><button type="button" id="pauseQuit" hidden>Odustani od utrke</button><button type="button" id="pauseBoard" class="thumbs">Ljestvica</button><button type="button" id="pauseRun" class="thumbs">Natrag na stazu</button><button type="button" id="pauseHome" hidden>U kolibu</button><button type="button" id="pausePub" hidden>U birtiju</button><button type="button" id="pauseTop">Natrag na vrh</button><button type="button" id="toMenu">Glavni izbornik</button>
     </nav></div>
   <div class="page" id="pauseBody" hidden><div id="playersPage" hidden></div></div>
 </div>
@@ -129,7 +144,7 @@
       <label class="nick">Nadimak <input id="nick" maxlength="16" autocomplete="off" spellcheck="false" placeholder="npr. Snježni"></label>
       <div id="editTabs" class="seg" role="group" aria-label="Dio lika"></div>
       <div id="options"></div>
-      <p id="covered" hidden>Dio ove stranice pokriva oprema iz dućana. Nju mijenjaš u inventaru.</p>
+      <p id="covered" hidden>Dio ove stranice pokriva oprema iz dućana ili klupski dres. Opremu mijenjaš u inventaru, a dres skidaš u Izazovi, Klub.</p>
       <div class="row"><button type="button" id="turnL" class="plain" aria-label="Okreni lijevo">◄</button><button type="button" id="turnR" class="plain" aria-label="Okreni desno">►</button><button type="button" id="dice" class="plain">Nasumično</button></div>
     </div>
     <div id="online" hidden>

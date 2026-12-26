@@ -7,7 +7,7 @@ import { EVENTS } from '../js/events.js';
 import { CATALOG } from '../js/catalog.js';
 const tr = translator(EN), CRO = /[čćžšđČĆŽŠĐ]/;
 // Names of places, people and things that are the same in both languages.
-const NAMES = /JAHORINA|OGORJELICA|POLJICE|TRNOVO|PARTIZAN|RAJSKA|SKOČINE|OLIMPIK|VUČKO|POLJANA|ĆEVABDŽINICA|KRVAVEC|ZVOH|TIHA DOLINA|GOSPINCA|KRIŠKA|KRŽIŠČE|NJIVICE|STRMA|PLAŽA|GOSTILNA|VOGEL|ŠIJA|ŽAGARJEV|ORLOVE GLAVE|KONTA|RJAVA SKALA|GRABEN|RIBIČ/;
+const NAMES = /JAHORINA|OGORJELICA|POLJICE|TRNOVO|PARTIZAN|RAJSKA|SKOČINE|OLIMPIK|VUČKO|POLJANA|ĆEVABDŽINICA|KRVAVEC|ZVOH|TIHA DOLINA|GOSPINCA|KRIŠKA|KRŽIŠČE|NJIVICE|STRMA|PLAŽA|GOSTILNA|VOGEL|ŠIJA|ŽAGARJEV|ORLOVE GLAVE|KONTA|RJAVA SKALA|GRABEN|RIBIČ|OŽUJSKO/;
 test('every Croatian text has an English one', () => {
   const missing = [];
   for (const f of files) if (!['bots.js', 'surfaces.js'].includes(f)) for (const s of literals(read(f)).filter(human)) if (CRO.test(s) && !NAMES.test(s) && !/\|\w+-?\w* ?\w*\|[A-Z]{2} [A-Z]{2}/.test(s)) { const filled = s.replace(/min\{\}$/, 'min').replace(/\{\}/g, '7').replace(/^ · /, '').replace(/, $/, '').replace(/: $/, ': 7'), t = tr(filled); if (CRO.test(t)) missing.push(`${f}: ${s}`); }

@@ -31,7 +31,7 @@ export class Touch {
   }
   set(on) {
     if (on === this.on) return;
-    this.on = on; document.body.classList.toggle('touch', on); this.release(); this.changed(on);
+    this.on = on; document.body.classList.toggle('touch', on); this.release(); if (!on) { $('touch').hidden = true; this.shown = ''; } this.changed(on);
   }
   /** Lets go of everything, e.g. when a window opens. */
   release() {
@@ -82,17 +82,22 @@ export class Touch {
   /** Shows only the buttons that do something right now. live: the game is listening. */
   update(p, live, seated) {
     if (!this.on) return;
-    const air = p.airborne && p.mode !== 'crash', c = p.craft, state = !live ? 'off' : p.mode === 'crash' ? 'crash' : c && !seated ? c.kind : seated || p.mode === 'lift' || c ? 'lift' : air ? 'air' : p.onFoot ? 'walk' : 'ride', slow = (state === 'walk' || state === 'ride') && p.speed < 2;
-    const key = `${state} ${slow} ${p.style} ${!!p.inside} ${!!p.rockets}`;
+    const air = p.airborne && p.mode !== 'crash', c = p.craft, state = !live ? 'off' : p.mode === 'crash' ? 'crash' : c && !seated ? c.kind : seated || p.mode === 'lift' || c ? 'lift' : p.mode === 'fly' || p.mode === 'fall' ? p.mode : air ? 'air' : p.onFoot ? 'walk' : 'ride', slow = (state === 'walk' || state === 'ride') && p.speed < 2, eye = !!p.photo && (state === 'walk' || state === 'ride');
+    const sport = p.sport || 0, key = `${sport} ${state} ${slow} ${p.style} ${!!p.inside} ${!!p.rockets} ${!!p.ripe} ${!!p.bail} ${!!p.sail} ${p.fly?.kind} ${p.task} ${!!p.under} ${eye} ${p.hiding || 0}`;
     if (key === this.shown) return;
     if (state === 'off') this.release();
     this.shown = key; $('touch').hidden = state === 'off';
     const show = (code, on, text) => { const b = this.pad.find((b) => b.code === code).e; b.hidden = !on; if (text) b.textContent = text; };
-    show('Space', state !== 'lift' && state !== 'sled', state === 'crash' ? 'Ustani' : state === 'heli' ? 'Gore' : 'Skok');
+    show('Space', state === 'bob' ? !!p.task : state !== 'lift' && state !== 'sled' && !(state === 'fly' && p.fly.kind === 'chute'), state === 'fall' || p.ripe ? 'Otvori' : state === 'fly' ? 'Okret' : state === 'crash' ? (p.under ? 'Kopaj' : 'Ustani') : state === 'heli' ? 'Gore' : state === 'cat' ? 'Freza' : state === 'bob' ? p.task : 'Skok');
     show('ShiftLeft', state === 'ride' || state === 'walk' || state === 'heli', state === 'walk' ? 'Trči' : state === 'heli' ? 'Dolje' : 'Manual');
     show('Snow', state === 'ride' || state === 'walk', p.inside ? 'Živjeli' : 'Gruda'); $('gestTap').hidden = !(state === 'ride' || state === 'walk'); $('rocketTap').hidden = $('gestTap').hidden || !!p.inside || !p.rockets;
     GRAB_KEYS.forEach((c, i) => show(c, state === 'air', GRABS[p.style][i + 1]));
-    $('gearTap').hidden = !slow || !!p.inside; $('gearTap').textContent = state === 'walk' ? 'Obuj' : 'Skini';
+    $('wingTap').hidden = state !== 'ride' || !p.sail || !!p.inside;
+    $('gearTap').hidden = !(p.bail || state === 'fly') && (!slow || !!p.inside); $('gearTap').textContent = p.bail ? 'Iskoči' : state === 'fly' ? 'Sklopi' : state === 'walk' ? 'Obuj' : 'Skini';
+    $('photoTap').hidden = !eye && (!slow || !!p.inside); $('photoTap').textContent = eye ? 'Spusti' : 'Foto';
+    if (eye) { show('Space', true, 'Slikaj'); show('ShiftLeft', true, 'Zum +'); show('Snow', true, 'Zum −'); for (const id of ['gestTap', 'rocketTap', 'wingTap', 'gearTap']) $(id).hidden = true; }
+    if (sport && state !== 'off') { $('photoTap').hidden = true; show('Space', sport !== 2, sport === 1 ? 'Šut' : 'Pali'); show('ShiftLeft', sport < 3, 'Sprint'); show('Snow', sport === 1, 'Dodaj'); for (const id of ['gestTap', 'rocketTap', 'wingTap', 'gearTap']) $(id).hidden = true; }
+    if (p.hiding && state !== 'off') { show('Snow', p.hiding > 1 && state === 'walk', 'Zviždi'); for (const id of ['photoTap', 'rocketTap', 'wingTap', 'gearTap']) $(id).hidden = true; }
     // A finger that waited for a button which just went away holds nothing any more.
     for (const f of this.fingers.values()) if (f.codes) f.codes = f.codes.filter((c) => !this.pad.find((b) => b.code === c).e.hidden);
     this.hold();

@@ -1,6 +1,6 @@
 // The body and everything worn on it. rider.js moves the parts, crowd.js draws many of them at once.
 import * as THREE from '../vendor/three.module.js';
-import { brandMaterial, inkOn, topMaterial } from './brands.js';
+import { brandMaterial, crestMaterial, inkOn, topMaterial } from './brands.js';
 import { bodyMaterial, GLOSS } from './surfaces.js';
 import { AREA, as, beardCap, ease, hairCap, headMeshes, lean, smoothRows, strand } from './sculpt.js';
 
@@ -92,6 +92,13 @@ function mark(brand, ink, w, h, rx, rz, a, y, cz = 0, tilt = 0) {
   const g = new THREE.PlaneGeometry(w, h, 6, 1), p = g.attributes.position, r = (rx + rz) / 2;
   for (let i = 0; i < p.count; i++) { const t = a + p.getX(i) / r; p.setXYZ(i, sin(t) * (rx + 0.004), y + p.getY(i), cos(t) * (rz + 0.004 + tilt * p.getY(i)) + cz); }
   g.computeVertexNormals(); const m = new THREE.Mesh(g, brandMaterial(brand, ink)); m.userData.keep = true; return m;
+}
+/** The crest of a club, bent to the body in both directions. */
+function patch(look, size, a, y) {
+  if (!look.crest || typeof document === 'undefined') return null;
+  const g = new THREE.PlaneGeometry(size, size, 8, 6), p = g.attributes.position, back = cos(a) < 0, read = smoothRows(torsoShape(look)), lift = 0.0075;
+  for (let i = 0; i < p.count; i++) { const h = y + p.getY(i), [, rx, rz, cz = 0] = read(h), t = a + p.getX(i) / (back || abs(a) < 0.3 ? rx : (rx + rz) / 2); p.setXYZ(i, sin(t) * (rx + lift), h, cos(t) * (rz + lift) + cz); }
+  g.computeVertexNormals(); const m = new THREE.Mesh(g, crestMaterial(look.crest)); m.userData.keep = true; return m;
 }
 const hash = (a, b, c) => { const s = sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5; return s - floor(s); };
 
@@ -238,7 +245,7 @@ function girth(look, y, h) {
 }
 const FAR = 9;
 const PAINT = {
-  plain: () => false, band: (x, y) => y > 0.01 && y < 0.09, stripes: (x, y) => ((floor((y + 0.4) / 0.04) % 3) + 3) % 3 === 0, block: (x, y) => y < -0.07, shoulders: (x, y) => y > 0.11, split: (x) => x > 0,
+  plain: () => false, band: (x, y) => y > 0.01 && y < 0.09, stripes: (x, y) => ((floor((y + 0.4) / 0.04) % 3) + 3) % 3 === 0, block: (x, y) => y < -0.07, shoulders: (x, y) => y > 0.11, split: (x) => x > 0.004,
   chevron: (x, y, z) => { const v = y - abs(x) * 0.75; return z > -FAR && v > -0.08 && v < 0.0; }, checker: (x, y, z) => y > -0.07 && y < 0.09 && ((floor((y + 0.4) / 0.04) + floor((Math.atan2(x, z) / PI + 1) * 8)) & 1) === 1,
   camo: (x, y, z) => hash(floor(x * 14 + y * 5), floor(y * 13), floor(z * 12)) > 0.55, fade: (x, y, z) => hash(floor(x * 60), floor(y * 60), floor(z * 60)) > (y + 0.3) / 0.45,
 };
@@ -361,7 +368,7 @@ export function buildParts(style, look, level = 2, whole = false) {
   const I = inks({ ...look, strap: look.accent }), P = {}, size = sizes(look), { wide } = size, n = plain ? 10 : 28;
   const pack = look.pack !== 'none', on = PAINT[look.pattern] || PAINT.plain, chestAt = girth(look, 0.13, 0.027), backY = look.hood === 'none' ? 0.12 : 0.07, backAt = girth(look, backY, 0.066), ink = (x, y) => inkOn(on(x, y, 0.1) ? look.accent : look.jacket);
   P.torso = group(torsoPart(look, I, n), look.neck === 'scarf' && scarfPart(look, I), manePart(look, I), pack && packPart(look, I));
-  for (const m of [mark(look.tagJacket, ink(0.08, 0.13), 0.1, 0.027, chestAt.rx, chestAt.front, 0.62, 0.13), pack ? mark(look.tagPack, inkOn(look.packColor), 0.15, 0.036, 0.122, 0.066, PI, 0.03, -0.196) : mark(look.tagJacket, ink(0, 0.1), 0.25, 0.066, backAt.rx, backAt.back, PI, backY)]) if (m) P.torso.add(m);
+  for (const m of [mark(look.tagJacket, ink(0.08, 0.13), 0.1, 0.027, chestAt.rx, chestAt.front, 0.62, 0.13), pack ? mark(look.tagPack, inkOn(look.packColor), 0.15, 0.036, 0.122, 0.066, PI, 0.03, -0.196) : mark(look.tagJacket, ink(0, 0.1), 0.25, 0.066, backAt.rx, backAt.back, PI, backY), patch(look, 0.088, 0.6, 0.115), !pack && patch(look, 0.19, PI, 0.015)]) if (m) P.torso.add(m);
   P.torso.scale.set(wide, 1, wide); P.pelvis = group(pelvisPart(look, I, n)); P.pelvis.scale.set(wide, 1, wide);
   P.head = headGroup({ ...look, strap: look.accent }, I, plain ? 12 : 34); P.head.scale.setScalar(size.head);
   for (const s of ['L', 'R']) {

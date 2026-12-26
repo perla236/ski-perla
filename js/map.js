@@ -2,15 +2,25 @@
 import * as THREE from '../vendor/three.module.js';
 import { WORLD, runs, forestDensity, combedDist, getTerrainHeight, surfaceHeight, surfaceNormal, smoothstep, nearestRun, clamp, offPiste } from './world.js';
 import { VALLEY, LAKE, WILDS } from './areas.js';
+import { BOBS } from './bob.js';
+import { TRACKS as BOB_TRACKS } from './bobline.js';
+import { RINGS } from './lakepark.js';
+import { PATHS, half, spot } from './avaline.js';
+import { COLORS } from './avalanche.js';
+import { BOARDS } from './relayrace.js';
 import { buildings, stops, STREET } from './places.js';
 import { markets } from './winter.js';
+import { exits, targets } from './fly.js';
+import { areas } from './world.js';
 import { lifts, liftWord } from './lifts.js';
 import { courses } from './races.js';
 import { KIND } from './special.js';
 import { massCourses } from './mass.js';
 import { stands } from './craft.js';
+import { garages } from './groom.js';
 import { helps, clinics } from './firstaid.js';
 import { plots } from './homes.js';
+import { pubPlots } from './pubs.js';
 import { stripOf } from './parks.js';
 import { givers, NAMES } from './missions.js';
 import { blocked, findRoute, peaks } from './route.js';
@@ -51,31 +61,41 @@ export function mapPicture() {
   g.fillStyle = '#6b3f2a';
   for (const b of buildings) { g.save(); g.translate(u(b.x), v(b.z)); g.rotate(b.yaw); g.fillRect((-b.w * PX) / 2, (-b.d * PX) / 2, b.w * PX, b.d * PX); g.restore(); }
   g.lineWidth = 2; g.setLineDash([6, 4]);
+  for (const t of BOB_TRACKS) for (const [w, c] of [[3.4, '#2a5f8f'], [1.6, '#d8f1ff']]) { const was = g.lineWidth; g.lineWidth = w; g.strokeStyle = c; g.beginPath(); t.x.forEach((x, s) => { if (s % 6 === 0) g.lineTo(u(x), v(t.z[s])); }); g.stroke(); g.lineWidth = was; }
   for (const l of lifts) { g.strokeStyle = l.both ? '#7a3fd1' : '#20242e'; g.beginPath(); g.moveTo(u(l.a.x), v(l.a.z)); g.lineTo(u(l.b.x), v(l.b.z)); g.stroke(); }
   return c;
 }
 
-const ICON = { home: ['#7dff6b', 'house'], park: ['#ff4f9a', 'ramp'], shop: ['#19e0ff', '€'], food: ['#ff9d2e', 'cup'], clinic: ['#ff4b4b', '+'], lift: ['#f4f4f4', '↑'], race: ['#ff4f9a', 'flag'], 'race-sled': ['#b06bff', 'flag'], 'race-heli': ['#ffe28a', 'flag'], 'race-free': ['#7fd6a0', 'flag'], 'race-jump': ['#19e0ff', 'flag'], mass: ['#ffc531', 'flag'], rent: ['#b06bff', 'H'], rescue: ['#ffffff', '+'], job: ['#ffc531', '!'], cave: ['#c9b8ff', 'cave'], legend: ['#ff7a1a', 'ramp'], bell: ['#ffd84a', 'bell'], market: ['#ff5a4a', 'fir'] };
+const ICON = { home: ['#7dff6b', 'house'], pub: ['#ffd23a', 'mug'], park: ['#ff4f9a', 'ramp'], shop: ['#19e0ff', '€'], food: ['#ff9d2e', 'cup'], clinic: ['#ff4b4b', '+'], lift: ['#f4f4f4', '↑'], race: ['#ff4f9a', 'flag'], 'race-sled': ['#b06bff', 'flag'], 'race-heli': ['#ffe28a', 'flag'], 'race-free': ['#7fd6a0', 'flag'], 'race-jump': ['#19e0ff', 'flag'], 'race-wing': ['#ff5a36', 'flag'], exit: ['#ff5a36', 'canopy'], target: ['#ffffff', 'target'], mass: ['#ffc531', 'flag'], rent: ['#b06bff', 'H'], rescue: ['#ffffff', '+'], job: ['#ffc531', '!'], cave: ['#c9b8ff', 'cave'], legend: ['#ff7a1a', 'ramp'], bell: ['#ffd84a', 'bell'], market: ['#ff5a4a', 'fir'], cat: ['#ff3b30', 'cat'], game: ['#7dff6b', 'stick'], wild: ['#d8b98c', 'paw'] };
 /** Marker at the origin of a 2D context. */
 export function drawIcon(g, kind) {
   const [color, sign] = ICON[kind];
   g.fillStyle = color; g.strokeStyle = '#0c0e1d'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#0c0e1d';
   if (sign === 'cup') { g.fillRect(-3.5, -3, 5, 6); g.strokeRect(1.5, -1.6, 2, 3); }
+  else if (sign === 'mug') { g.fillRect(-3.4, -3.6, 5, 7.4); g.strokeStyle = g.fillStyle; g.lineWidth = 1.3; g.strokeRect(1.6, -2, 2.4, 3.8); }
   else if (sign === 'house') { g.beginPath(); g.moveTo(-4.6, -0.4); g.lineTo(0, -4.6); g.lineTo(4.6, -0.4); g.fill(); g.fillRect(-3, -0.4, 6, 4); }
   else if (sign === 'ramp') { g.beginPath(); g.moveTo(-5, 3.4); g.quadraticCurveTo(2, 3, 4, -4); g.lineTo(4, 3.4); g.fill(); }
+  else if (sign === 'canopy') { g.beginPath(); g.arc(0, -0.6, 4.4, Math.PI, 0); g.quadraticCurveTo(0, -2.6, -4.4, -0.6); g.fill(); g.lineWidth = 1; g.beginPath(); for (const x of [-4, 0, 4]) { g.moveTo(x, -0.8); g.lineTo(0, 4.2); } g.stroke(); }
+  else if (sign === 'target') { for (const [r, c] of [[4.8, '#d8202f'], [3, '#ffffff'], [1.5, '#d8202f']]) { g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); } }
   else if (sign === 'cave') { g.beginPath(); g.moveTo(-3.6, 3.6); g.lineTo(-3.6, 0); g.arc(0, 0, 3.6, Math.PI, 0); g.lineTo(3.6, 3.6); g.fill(); }
   else if (sign === 'bell') { g.beginPath(); g.moveTo(-3.8, 2.4); g.quadraticCurveTo(-2.4, 1, -2.2, -1.4); g.quadraticCurveTo(0, -5.4, 2.2, -1.4); g.quadraticCurveTo(2.4, 1, 3.8, 2.4); g.fill(); g.beginPath(); g.arc(0, 3.3, 1.2, 0, 7); g.fill(); }
   else if (sign === 'fir') { for (const [y, w] of [[-4.8, 2.4], [-2.6, 3.4], [-0.2, 4.4]]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 3.6); g.lineTo(-w, y + 3.6); g.fill(); } g.fillRect(-0.8, 3, 1.6, 2); }
+  else if (sign === 'cat') { g.fillRect(-1.8, -4.4, 4, 3.4); g.fillRect(-3.4, -1.2, 6.4, 2); g.beginPath(); g.roundRect(-4.4, 1.2, 8.4, 2.8, 1.4); g.fill(); g.fillRect(4.2, -0.6, 1.2, 4.4); }
+  else if (sign === 'stick') { g.lineWidth = 1.7; g.lineCap = 'round'; g.beginPath(); g.moveTo(3.4, -4.6); g.lineTo(-0.8, 3); g.lineTo(-4, 3); g.stroke(); g.beginPath(); g.ellipse(2.8, 3.2, 1.7, 1, 0, 0, 7); g.fill(); }
+  else if (sign === 'paw') { g.beginPath(); g.ellipse(0, 1.9, 2.6, 2.1, 0, 0, 7); g.fill(); for (const [x, y] of [[-3.3, -0.6], [-1.2, -2.7], [1.2, -2.7], [3.3, -0.6]]) { g.beginPath(); g.ellipse(x, y, 1, 1.4, 0, 0, 7); g.fill(); } }
   else if (sign === 'flag') { g.fillRect(-3, -4, 1.4, 8); g.beginPath(); g.moveTo(-2, -4); g.lineTo(4, -1.8); g.lineTo(-2, 0.4); g.fill(); }
   else { g.font = 'bold 11px Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sign, 0, 0.5); }
 }
 export const places = [
   ...[...stops, ...stands, ...helps].map((s) => ({ x: s.x, z: s.z, kind: s.kind, name: s.name })),
-  ...plots.map((p) => ({ x: p.door.x, z: p.door.z, kind: 'home', name: `Koliba, ${p.mountain}` })), ...plots.map((p) => ({ x: stripOf(p.area).gate.x, z: stripOf(p.area).gate.z, kind: 'park', name: `Snowpark kraj kolibe, ${p.mountain}` })),
+  ...plots.map((p) => ({ x: p.door.x, z: p.door.z, kind: 'home', name: `Koliba, ${p.mountain}` })), ...pubPlots.map((p) => ({ x: p.door.x, z: p.door.z, kind: 'pub', name: `Birtija na prodaju ili tvoja, ${p.mountain}` })), ...plots.map((p) => ({ x: stripOf(p.area).gate.x, z: stripOf(p.area).gate.z, kind: 'park', name: `Snowpark kraj kolibe, ${p.mountain}` })),
   ...lifts.flatMap((l) => [{ x: l.load.x, z: l.load.z, kind: 'lift', name: `${liftWord(l, 1)} ${l.name}` }, ...(l.back ? [{ x: l.back.load.x, z: l.back.load.z, kind: 'lift', name: `Gondola ${l.name}` }] : [])]),
   ...courses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: c.kind ? 'race-' + c.kind : 'race', name: c.kind ? `${c.name}, ${KIND[c.kind].name.toLowerCase()}` : c.name })),
   ...massCourses.map((c) => ({ x: c.marker.x, z: c.marker.z, kind: 'mass', name: c.name })),
+  ...exits.map((e) => ({ x: e.at(-70, 0).x, z: e.at(-70, 0).z, kind: 'exit', name: `Skok s litice, ${e.mountain}` })), ...targets.map((t) => ({ x: t.x, z: t.z, kind: 'target', name: `Meta za padobrance, ${areas[t.n].name}` })),
   ...markets.map((m) => ({ x: m.arch.x, z: m.arch.z, kind: 'market', name: `Božićni sajam, ${m.mountain}` })),
+  ...[...RINGS, ...BOARDS, ...BOBS.filter((o) => !o.low)].map((o) => ({ x: o.x, z: o.z, kind: 'game', name: o.name })),
+  ...garages.map((g) => ({ x: g.ring.x, z: g.ring.z, kind: 'cat', name: `Garaža ratraka, ${g.area.name}` })),
   ...givers.map((g) => ({ x: g.x, z: g.z, kind: 'job', name: `${g.name}, ${NAMES[g.kind]}` })),
 ];
 export const metres = (d) => (d >= 995 ? `${(d / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(d / 10) * 10} m`);
@@ -213,6 +233,9 @@ export class BigMap {
     const [x0, y0] = this.screen({ x: WORLD.halfW, z: WORLD.maxZ });
     g.save(); g.translate(x0, y0); g.rotate(Math.PI); g.scale(scale / PX, scale / PX); g.drawImage(mapPicture(), 0, 0); g.restore();
     const text = (o, dy, s, size, color = '#fff') => { let [x, y] = this.screen(o); if (x < -80 || y < -20 || x > w + 80 || y > h + 20) return; g.font = `${size}px Impact, 'Arial Narrow', sans-serif`; const half = g.measureText(s).width / 2 + 6; x = clamp(x, half, w - half); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(12,14,29,.85)'; g.strokeText(s, x, y + dy); g.fillStyle = color; g.fillText(s, x, y + dy); };
+    // Avalanche slopes, coloured by how dangerous they are today
+    const levels = this.danger(), css = (l) => `#${COLORS[l].toString(16).padStart(6, '0')}`;
+    for (const p of PATHS) { const l = levels[areas.findIndex((a) => a.id === p.area)]; g.beginPath(); for (const e of [1, -1]) for (let i = 0; i <= 8; i++) { const s = p.L * (e > 0 ? i : 8 - i) / 8; g.lineTo(...this.screen(spot(p, s, e * half(p, s)))); } g.closePath(); g.globalAlpha = 0.5; g.fillStyle = css(l); g.fill(); g.globalAlpha = 1; g.strokeStyle = css(l); g.lineWidth = 1.5; g.stroke(); }
     const { route, goal } = this.guide;
     if (route) {
       g.lineJoin = g.lineCap = 'round';
@@ -227,6 +250,7 @@ export class BigMap {
       if (scale > 0.5) text(p, 15, p.name.toUpperCase(), 11);
     }
     for (const p of WILDS) text({ x: (Math.max(p.x0, -3000) + Math.min(p.x1, 3000)) / 2, z: (p.z0 + p.z1) / 2 }, 0, p.name, 14, '#c8f5dc');
+    for (const p of PATHS) { const l = levels[areas.findIndex((a) => a.id === p.area)], o = spot(p, p.L * 0.45), [x, y] = this.screen(o), r = scale < 0.16 ? 6.5 : 9; g.fillStyle = css(l); g.strokeStyle = '#0c0e1d'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - r * 1.25); g.lineTo(x + r * 1.25, y); g.lineTo(x, y + r * 1.25); g.lineTo(x - r * 1.25, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = l > 3 ? '#fff' : '#0c0e1d'; g.font = `${Math.round(r * 1.35)}px Impact, 'Arial Narrow', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(l), x, y + 0.5); if (scale > 0.4) text(o, 20, p.name, 11, '#ffe08a'); }
     for (const p of peaks) text(p, -16, p.name, 20);
     text({ x: -40, z: 1500 }, 0, 'SELO', 14); text(LAKE, 0, 'JEZERO', 13, '#dff1ff');
     const pin = (o, color, r) => { const [x, y] = this.screen(o); g.fillStyle = color; g.strokeStyle = '#0c0e1d'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); };
@@ -236,6 +260,6 @@ export class BigMap {
     const m = this.me(), [x, y] = this.screen(m);
     g.save(); g.translate(x, y); g.rotate(-m.yaw + Math.PI); g.fillStyle = '#fff'; g.strokeStyle = '#0c0e1d'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(8.5, 9); g.lineTo(0, 4.5); g.lineTo(-8.5, 9); g.closePath(); g.stroke(); g.fill(); g.restore();
     $('mapClear').hidden = !goal; $('mapTaxi').disabled = !goal || !!this.noTaxi(goal); $('mapTaxi').title = this.noTaxi(goal);
-    $('mapNote').textContent = !goal ? 'Dodirni mjesto na karti i strelice na snijegu vode do njega. Heli taxi te može odvesti besplatno.' : `${goal.name}: ${metres(Math.hypot(goal.x - m.x, goal.z - m.z))} zračno, oko ${Math.max(1, Math.round((route?.time || 0) / 60))} min${route?.lifts.length ? ` · ${[...new Set(route.lifts.map((l) => l.name))].join(', ')}` : ''}`;
+    $('mapNote').textContent = !goal ? 'Dodirni mjesto na karti i strelice na snijegu vode do njega. Heli taxi te može odvesti besplatno. Broj u rombu je opasnost od lavina, od 1 do 5.' : `${goal.name}: ${metres(Math.hypot(goal.x - m.x, goal.z - m.z))} zračno, oko ${Math.max(1, Math.round((route?.time || 0) / 60))} min${route?.lifts.length ? ` · ${[...new Set(route.lifts.map((l) => l.name))].join(', ')}` : ''}`;
   }
 }

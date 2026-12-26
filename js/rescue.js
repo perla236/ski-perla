@@ -58,22 +58,28 @@ export class Rescue {
   next() {
     const s = this.find(); if (!s) { this.wait = 5; return; }
     const pace = RANGE[this.duty.kind].pace, home = nearestClinic(s);
-    this.call = { ...s, stage: 'go', hp: 100, seed: 1 + Math.floor(Math.random() * 1e6), hurt: HURT[Math.floor(Math.random() * HURT.length)], home, trip: s.d + flat(s, home), drain: 70 / (55 + (s.d + flat(s, home)) / pace), left: 0 };
+    this.call = { ...s, stage: 'go', hp: 100, seed: 1 + Math.floor(Math.random() * 1e6), hurt: HURT[Math.floor(Math.random() * HURT.length)], home, trip: s.d + flat(s, home), drain: 70 / (55 + (s.d + flat(s, home)) / pace), left: 0 }; if (Math.random() < (this.dog?.() ? 0.35 : this.beacon ? 0.2 : 0)) { this.bury(this.call); return; }
     this.guide.set({ x: s.x, z: s.z, name: 'unesrećeni', rescue: true });
     this.message('POZIV: ' + this.call.hurt.toUpperCase(), `${s.run.name} · ${Math.round(s.d)} m`, 'warn'); this.say(`Ski pomoć: ${this.call.hurt}, ${s.run.name}`); this.sound(0.6, 980); this.tell();
   }
+  /** Somebody lies under the snow: only about where is known; the dog or the transceiver finds the place. */
+  bury(c) {
+    const a = Math.random() * 6.283, r = 22 + Math.random() * 20; c.buried = true; c.hurt = 'zatrpan snijegom'; c.drain *= 0.7; c.area = { x: clamp(c.x + Math.sin(a) * r, -WORLD.halfW + 20, WORLD.halfW - 20), z: clamp(c.z + Math.cos(a) * r, WORLD.minZ + 20, WORLD.maxZ - 20) };
+    this.guide.set({ x: c.area.x, z: c.area.z, name: 'mjesto lavine', rescue: true }); this.message('POZIV: ZATRPAN SNIJEGOM', this.dog?.() ? `${c.run.name} · ${Math.round(c.d)} m · pas će ga naći` : `${c.run.name} · ${Math.round(c.d)} m · traži ga uređajem`, 'warn'); this.say(`Ski pomoć: zatrpan snijegom, ${c.run.name}`); this.sound(0.6, 980); this.tell();
+  }
+  unearth(c) { c.buried = false; this.guide.set({ x: c.x, z: c.z, name: 'unesrećeni', rescue: true }); this.message(c.mine ? 'ISKOPAN!' : 'PAS GA JE NAŠAO!', 'ukrcaj unesrećenog', 'good'); this.sound(0.7, 1050); this.tell(); }
   /** Standing still beside a place in the duty vehicle. */
   at(o) { const p = this.player, c = this.vehicles.craft; return this.vehicles.driving && c.kind === this.duty.kind && !c.air && above(p) < 1.5 && p.speed < 2.5 && flat(p.pos, o) < (c.kind === 'heli' ? REACH + 7 : REACH); }
 
   /** What E does here, like Vehicles.offer(). */
   offer() {
     const c = this.call;
-    if (!c || c.left > 0 || !this.at(c.stage === 'go' ? c : c.home)) return null;
+    if (!c || c.buried || c.left > 0 || !this.at(c.stage === 'go' ? c : c.home)) return null;
     return c.stage === 'go' ? { text: 'ukrcaj unesrećenog', go: () => { c.left = 1.6; this.sound(0.4, 420); } } : { text: 'predaj pacijenta', go: () => this.deliver() };
   }
   deliver() {
-    const { call: c, duty: d } = this, pay = rescuePay(c.trip, c.hp, d.streak); pay.money = Math.round(pay.money * this.boost());
-    d.saved++; d.streak = c.hp > 35 ? d.streak + 1 : 0; d.earned += pay.money; this.gain(pay); this.rescued();
+    const { call: c, duty: d } = this, pay = rescuePay(c.trip, c.hp, d.streak); pay.money = Math.round(pay.money * this.boost() * (c.warm || c.dug ? 1.15 : 1));
+    d.saved++; d.streak = c.hp > 35 ? d.streak + 1 : 0; d.earned += pay.money; this.gain(pay); this.rescued(!!(c.warm || (c.dug && !c.mine)));
     this.message('SPAŠEN!', `${c.home.name} · stanje ${Math.ceil(c.hp)} % · +${pay.money} €${d.streak > 1 ? ` · niz ${d.streak}` : ''}`, 'good'); this.sound(0.9, 1050);
     this.drop(); this.wait = 6 + Math.random() * 5;
   }
@@ -91,7 +97,8 @@ export class Rescue {
       if ((c.left -= dt) <= 0) { c.left = 0; c.stage = 'carry'; this.guide.set({ x: c.home.x, z: c.home.z, name: c.home.name, rescue: true }); this.message('UKRCAN', `vozi u: ${c.home.name}, polako preko grba`, 'good'); this.sound(0.6, 760); this.tell(); }
       return;
     }
-    c.hp -= c.drain * dt * (c.stage === 'go' ? 1 : 0.55);
+    if (c.buried && c.dug) this.unearth(c);
+    c.hp -= c.drain * dt * (c.stage === 'go' ? (c.warm ? 0.5 : 1) : 0.55);
     if (c.hp > 0) return;
     if (c.stage === 'carry') { c.hp = 1; return; } // once aboard nobody is lost
     duty.streak = 0; this.message('PREKASNO', 'druga ekipa ga je preuzela', 'bad'); this.drop(); this.wait = 6;
@@ -101,11 +108,12 @@ export class Rescue {
   text() {
     const { duty: d, call: c } = this; if (!d) return '';
     if (!c) return `SKI POMOĆ · spašeno ${d.saved}\nčekaš poziv`;
+    if (c.buried) return `SKI POMOĆ · ${c.hurt}\nstanje ${Math.ceil(c.hp)} % · ${flat(this.player.pos, c.area) > 90 ? `do lavine ${Math.round(flat(this.player.pos, c.area))} m` : this.dog?.() ? 'prati psa' : 'prati uređaj'}`;
     const to = c.stage === 'go' ? c : c.home;
     return `SKI POMOĆ · ${c.hurt}\nstanje ${Math.ceil(c.hp)} % · ${c.stage === 'go' ? 'do njega' : to.name} ${Math.round(flat(this.player.pos, to))} m`;
   }
-  marks() { const c = this.call; return !c ? [] : c.stage === 'go' ? [{ x: c.x, z: c.z, name: 'unesrećeni', event: true }] : [{ x: c.home.x, z: c.home.z, name: c.home.name, event: true }]; }
-  get state() { const c = this.call, r = (n) => Math.round(n * 10) / 10; return c ? { k: 'sos', s: c.stage === 'go' ? 1 : 2, x: r(c.x), z: r(c.z), y: r(c.yaw), n: c.seed } : { k: 'sos', s: 0 }; }
+  marks() { const c = this.call; return !c ? [] : c.buried ? [{ x: c.area.x, z: c.area.z, name: 'mjesto lavine', event: true }] : c.stage === 'go' ? [{ x: c.x, z: c.z, name: 'unesrećeni', event: true }] : [{ x: c.home.x, z: c.home.z, name: c.home.name, event: true }]; }
+  get state() { const c = this.call, r = (n) => Math.round(n * 10) / 10; return c && !c.buried ? { k: 'sos', s: c.stage === 'go' ? 1 : 2, x: r(c.x), z: r(c.z), y: r(c.yaw), n: c.seed } : { k: 'sos', s: 0 }; }
   tell(only) { const m = this.state, text = JSON.stringify(m); if (only) { if (m.s) this.net.tell(m, only); } else if (text !== this.told) { this.told = text; this.net.tell(m); } }
 }
 /** A patient of somebody else, checked, or null. */

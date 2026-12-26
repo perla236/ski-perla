@@ -79,7 +79,7 @@ test('cabins of others arrive whole, and nonsense does nothing', () => {
 test('trophies come from real results only', () => {
   const p = cleanProfile({}), records = { mine: cleanBest({}) }; assert.ok(shelf(p, records).every((c) => c.tier === 0)); assert.equal(CUPS.length, 12);
   courses.slice(0, 3).forEach((c) => { records.mine.times[c.id] = c.medals[0]; }); records.mine.times[courses[3].id] = c3(); function c3() { return courses[3].medals[2]; } assert.deepEqual(medalsOf(records), [3, 0, 1]);
-  p.stats.races = 50; p.missions.rivals.vogel = 3; p.career.rank = 4; const by = Object.fromEntries(shelf(p, records).map((c) => [c.id, c.tier])); assert.deepEqual([by.gold, by.races, by.rivals, by.league, by.tag], [1, 2, 1, 3, 0]);
+  p.stats.races = 50; p.missions.rivals.vogel = 3; p.career.rank = 4; const by = Object.fromEntries(shelf(p, records).map((c) => [c.id, c.tier])); assert.deepEqual([by.gold, by.races, by.rivals, by.league, by.tag], [1, 2, 1, 3, 0]); p.career.hideWins = 1; assert.equal(shelf(p, records).find((c) => c.id === 'tag').tier, 1, 'hide and seek counts with tag');
   const all = cleanBest({ times: Object.fromEntries(courses.map((c) => [c.id, c.medals[0]])) }); assert.equal(Object.keys(all.times).length, courses.length, 'every race is remembered');
 });
 test('your own snowmobile waits at the garage, free and without a clock', () => {

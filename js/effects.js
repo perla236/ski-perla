@@ -27,20 +27,20 @@ export class Effects {
   craft(dt, o, vel, s) { this.vfx.craft(dt, o, vel, s); }
   mark(at, yaw, size) { this.trails.mark(at, yaw, size); }
   /** Tracks of somebody else. */
-  follow(key, p, at) { this.trails.follow(key, p, at, p.mode === 'ground' || (p.mode === 'drive' && p.craft?.kind === 'sled' && !p.craft.air)); }
+  follow(key, p, at) { this.trails.follow(key, p, at, (p.mode === 'ground' && p.sport !== 1) || (p.mode === 'drive' && p.craft?.kind === 'sled' && !p.craft.air)); }
 
   update(dt, p, at, cam) {
     const sled = p.craft?.kind === 'sled' && p.craft.seat === 0 && !p.craft.air, riding = !p.inside && (p.mode === 'ground' || sled);
     if (!p.inside) { this.spray(dt, p, at, this.mine); this.drifts.update(dt, cam || at, at, riding && p.speed > 3 ? p : null, this.vfx); }
     this.vfx.update(dt, p.inside ? null : cam, this.storm);
-    if (riding) { const l = this.pressed; if (!l || Math.hypot(at.x - l.x, at.z - l.z) > 1.6) { this.pressed = { x: at.x, z: at.z }; press(at.x, at.z, sled ? 0.7 : 0.35); } }
-    this.trails.follow('me', p, at, riding); this.trails.update();
+    if (riding && p.sport !== 1) { const l = this.pressed; if (!l || Math.hypot(at.x - l.x, at.z - l.z) > 1.6) { this.pressed = { x: at.x, z: at.z }; press(at.x, at.z, sled ? 0.7 : 0.35); } }
+    this.trails.follow('me', p, at, riding && p.sport !== 1); this.trails.update();
     this.under(p, at);
   }
   /** The shadow below somebody in the air. */
   under(p, at) {
     const h = surfaceHeight(at.x, at.z), gap = at.y - h;
-    this.blob.material.opacity = p.airborne && !p.inside ? 0.5 / (1 + gap * 0.12) : 0;
+    this.blob.material.opacity = (p.airborne || p.mode === 'fly' || p.mode === 'fall') && !p.inside ? 0.5 / (1 + gap * 0.12) : 0;
     this.blob.position.set(at.x, h + 0.06, at.z); this.blob.quaternion.setFromUnitVectors(Z, surfaceNormal(at.x, at.z, n));
   }
   /** A jump to another place: the next track starts there. */

@@ -1,10 +1,15 @@
 import { cleanHome } from './homesave.js';
+import { cleanPub } from './pubsave.js';
+import { cleanBob } from './bobsave.js';
+import { cleanDog } from './dogsave.js';
 import { cleanMissions } from './missionsave.js';
 import { cleanSecrets } from './secretsave.js';
+import { cleanWild } from './wildsave.js';
 import { cleanWinter } from './wintersave.js';
 import { START_MONEY, cleanGear, cleanSets } from './economy.js';
 import { SHADES } from './catalog.js';
 import { cleanCareer } from './career.js';
+import { cleanClub, cleanCrest } from './clubsave.js';
 import { ARTS, BRANDS } from './brands.js';
 
 // Who the player is: nickname and looks. Also the wardrobe the crowd picks from.
@@ -51,12 +56,12 @@ export const OPTIONS = [
   { tab: 'gear', key: 'gearArt', label: 'Crtež', choices: ARTS },
   { tab: 'gear', key: 'poles', label: 'Štapovi', colors: [0x9aa4b5, ...SHADES], free: true },
 ];
-const TAGS = ['tagGear', 'tagJacket', 'tagLid', 'tagGoggles', 'tagPants', 'tagPack'];
+const TAGS = ['tagGear', 'tagJacket', 'tagLid', 'tagGoggles', 'tagPants', 'tagPack', 'tagWing'];
 export const DEFAULT_LOOK = {
   sex: 'man', build: 'normal', figure: 'straight', skin: SKIN[2], eyes: EYES[0], mouth: 'smile', paint: 'none', hair: 'short', hairColor: HAIR[2], beard: 'none',
   head: 'helmet', lid: 0xf4f4f4, lid2: 0xd8202f, glasses: 'goggles', goggles: LENS[0], neck: 'none', scarf: 0x19b5e8,
   jacket: 0xd8202f, accent: 0xffd21f, pattern: 'band', cut: 'normal', hood: 'down', pants: PANTS[0], pantsStyle: 'plain', gloves: 0x191b24, boots: 0xe9edf5, pack: 'none', packColor: 0x20242e,
-  gear: 0xffd21f, gear2: 0xd8202f, gearArt: 'stripe', poles: 0x9aa4b5,
+  gear: 0xffd21f, gear2: 0xd8202f, gearArt: 'stripe', poles: 0x9aa4b5, wing: 'stripe', wing1: 0xd8202f, wing2: 0xffd21f,
 };
 
 const listed = (o) => (o.colors ? [...o.colors, ...(o.none ? [null] : [])] : Object.keys(o.choices));
@@ -83,6 +88,8 @@ export function cleanLook(from) {
   const look = { ...DEFAULT_LOOK };
   if (typeof from?.beard === 'boolean') from = { ...from, beard: from.beard ? 'full' : 'none' }; // saved before there were kinds of beard
   for (const o of OPTIONS) if (from && fits(o, from[o.key])) look[o.key] = from[o.key];
+  if (from && Object.hasOwn(ARTS, from.wing)) look.wing = from.wing; for (const k of ['wing1', 'wing2']) if (Number.isInteger(from?.[k]) && from[k] >= 0 && from[k] <= 0xffffff) look[k] = from[k];
+  look.crest = cleanCrest(from?.crest); // of the club, on its jersey
   for (const k of TAGS) look[k] = BRANDS.includes(from?.[k]) ? from[k] : null; // brand written on the gear
   return look;
 }
@@ -97,8 +104,9 @@ export function cleanProfile(saved) {
     style: saved.style === 'board' ? 'board' : 'ski', look: cleanLook(saved.look),
     money: Math.round(num(saved.money, START_MONEY, 1e7)), xp: Math.round(num(saved.xp, 0, 1e7)), ...gear, sets: cleanSets(saved.sets, gear.owned),
     hp: Math.max(1, num(saved.hp, 100, 130)), stamina: num(saved.stamina, 100, 130),
-    stats: Object.fromEntries(['combos', 'races', 'medals', 'falls', 'meals', 'rescues'].map((s) => [s, Math.round(num(saved.stats?.[s], 0, 1e7))])),
-    career: cleanCareer(saved.career), missions: cleanMissions(saved.missions), home: cleanHome(saved.home), secrets: cleanSecrets(saved.secrets), winter: cleanWinter(saved.winter),
+    bagUsed: saved.bagUsed === true, // the airbag needs a new cartridge
+    stats: Object.fromEntries(['combos', 'races', 'medals', 'falls', 'meals', 'rescues', 'groomed', 'slides', 'dug'].map((s) => [s, Math.round(num(saved.stats?.[s], 0, 1e7))])),
+    career: cleanCareer(saved.career), club: cleanClub(saved.club), missions: cleanMissions(saved.missions), home: cleanHome(saved.home), pub: cleanPub(saved.pub), dog: cleanHome(saved.home) ? cleanDog(saved.dog) : null, bob: cleanBob(saved.bob), secrets: cleanSecrets(saved.secrets), winter: cleanWinter(saved.winter), wild: cleanWild(saved.wild),
     radio: [0, 1, 2, 3].includes(saved.radio) ? saved.radio : -1,
     pos: Array.isArray(saved.pos) && saved.pos.length === 2 && saved.pos.every(Number.isFinite) ? saved.pos : null,
   };

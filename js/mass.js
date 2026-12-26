@@ -41,7 +41,7 @@ const LIST = [
     { gear: 'foot', name: 'TRČANJE', run: 'orlove', from: -100, to: -20, gates: [-25] },
     { gear: 'ski', name: 'SPUST', run: 'orlove', from: -10, to: 250, gates: [150] },
     { gear: 'ski', name: 'ŽAGARJEV GRABEN', run: 'graben', from: 330, to: 985, gates: [345, 865, 980] },
-    { gear: 'sled', name: 'NA JEZERO', world: [[-90, 2215], [-100, 2160], [-185, 2070], [-236, 1992], [-205, 1925], [-120, 1890], [20, 1872]], gates: [0.62, 1] },
+    { gear: 'sled', name: 'NA JEZERO', world: [[-90, 2215], [-100, 2160], [-185, 2070], [-236, 1992], [-207, 1928], [-150, 1882], [-78, 1870], [20, 1872]], gates: [0.62, 1] },
   ] },
   { id: 'mass-nassfeld', name: 'NASSFELDSKI KAOS', area: 'nassfeld', reach: 150, cuts: ['nasForest'], legs: [
     { gear: 'ski', name: 'SPUST', run: 'leitern', from: -1330, to: -985, gates: [-1130, -1000] },

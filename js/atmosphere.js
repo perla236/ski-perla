@@ -2,11 +2,14 @@
 import * as THREE from '../vendor/three.module.js';
 import { getTerrainHeight, mulberry32, clamp } from './world.js';
 import { floods, lamps } from './places.js';
+import { ICE, LIGHTS } from './lakepark.js';
+import { BOB_LAMPS } from './bobview.js';
 import { lifts } from './lifts.js';
 import { hourAt, mix, skyAt, weatherAt } from './sky.js';
 import { addCullable, view } from './scenery.js';
 import { U } from './surfaces.js';
 import { glows } from './winter.js';
+import { garages, local } from './groom.js';
 
 const FLAKES = 1500, BOX = 36, MOON = new THREE.Vector3(-0.45, 0.75, -0.5).normalize(), CELL = 200;
 const set = (color, [r, g, b]) => color.setRGB(r, g, b, THREE.SRGBColorSpace);
@@ -39,7 +42,7 @@ export class Atmosphere {
 
   /** Pools of light on the snow and a glow at every lamp. One real light each would be far too slow. */
   buildLamps(soft) {
-    this.heads = [...floods.map((f) => ({ x: f.x, y: f.y + 8, z: f.z, px: f.px, pz: f.pz, r: 17 })), ...lamps.map((l) => ({ x: l.x, y: l.y + 4.7, z: l.z, px: l.x, pz: l.z, r: 9 })), ...glows];
+    this.heads = [...floods.map((f) => ({ x: f.x, y: f.y + 8, z: f.z, px: f.px, pz: f.pz, r: 17 })), ...lamps.map((l) => ({ x: l.x, y: l.y + 4.7, z: l.z, px: l.x, pz: l.z, r: 9 })), ...glows, ...LIGHTS.map((l) => ({ x: l.x, y: ICE + l.h, z: l.z, px: l.px, pz: l.pz, r: l.r })), ...BOB_LAMPS.map((l) => ({ x: l.x, y: l.y, z: l.z, px: l.px, pz: l.pz, r: 11 })), ...garages.map((g) => { const l = local(g, -2.6, 6), p = local(g, -2.6, 9.5); return { x: l.x, y: g.y + 5, z: l.z, px: p.x, pz: p.z, r: 13 }; })];
     this.pool = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const squares = new Map(), RINGS = 5, SIDES = 14;
     for (const h of this.heads) {
@@ -79,6 +82,8 @@ export class Atmosphere {
     const s = this.state, { sun, stars, halo, moon, near } = this, dir = this.scenery.lightDir;
     sun.position.copy(cam).addScaledVector(this.sunDir, 3400); halo.position.copy(sun.position); moon.position.copy(cam).addScaledVector(MOON, 3400); stars.position.copy(cam);
     dir.copy(s.sunLight > 0 ? this.lightDir : MOON).multiplyScalar(150);
+    // Work lights of the groomer I drive go with it.
+    if (this.carry) { near.position.copy(this.carry); near.intensity += clamp(60 * s.night - near.intensity, -160 * dt, 160 * dt); this.fall(dt, cam); return; }
     // Fade out, move to the closest lamp, fade in.
     const same = this.lamp && near.position.x === this.lamp.x && near.position.z === this.lamp.z, want = same ? 22 * s.night * (this.lamp.k ?? 1) : 0;
     near.intensity += clamp(want - near.intensity, -160 * dt, 160 * dt);

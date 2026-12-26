@@ -64,8 +64,24 @@ const REACH = {
   ski: [null, { R: [0.2, 0.1, 0.32] }, { L: [0.24, 0.1, -0.3] }, { R: [-0.14, 0.1, -0.6] }, { L: [0.14, 0.14, 0.6], R: [-0.14, 0.14, 0.6] }],
   board: [null, { R: [-0.17, 0.05, -0.05] }, { L: [0.17, 0.05, 0.1] }, { R: [0, 0.06, -0.68] }, { L: [0.1, 0.08, 0.66], R: [-0.1, 0.08, 0.66] }],
 };
+// Under a canopy: hands at the toggles; in free fall: a flat arch, arms and legs out.
+SKI.fly = pose({ ph: 0.92, pz: -0.03, tp: 0.02, lx: 0.27, ly: 0.36, lz: 0.08, gap: 0.12, kn: 0.12 });
+SKI.dive = pose({ ph: 0.88, pz: -0.1, tp: 0.3, lx: 0.24, ly: 0.3, lz: 0.16, gap: 0.11 });
+SKI.flare = pose({ ph: 0.84, pz: -0.1, tp: 0.1, lx: 0.3, ly: -0.22, lz: 0.12, gap: 0.15 });
+SKI.fall = pose({ ph: 0.78, pz: 0.05, tp: -0.16, hp: -0.5, lx: 0.52, ly: 0.12, lz: 0.02, gap: 0.27, kn: 0.6 });
+SKI.track = pose({ ph: 0.94, pz: 0, tp: 0.04, hp: -0.35, lx: 0.24, ly: -0.5, lz: -0.14, gap: 0.12 });
+for (const k of ['fly', 'dive', 'flare', 'fall', 'track']) { const { lx, ly, lz, rx, ry, rz, ph, tp } = SKI[k]; BOARD[k] = board({ ph: ph - 0.03, pz: -0.05, tp, ty: 1.1, hy: 1.35, lx, ly, lz, rx, ry, rz }); FOOT[k] = { ...SKI[k], gap: 0.14 }; }
+// Hockey and biathlon: legs move by themselves (see skate below), hands hold a stick, poles or a rifle.
+const SPORT = {
+  steer: pose({ ph: 0.52, pz: -0.38, tp: 0.1, hp: 0.05, lx: 0.12, ly: -0.38, lz: 0.34, kn: 0.12, gap: 0.12 }), duck: pose({ ph: 0.52, pz: -0.38, tp: 0.95, hp: -0.55, lx: 0.17, ly: -0.42, lz: 0.2, kn: 0.12, gap: 0.12 }),
+  shove: pose({ ph: 0.84, pz: -0.16, tp: 0.86, hp: -0.55, lx: 0.2, ly: -0.12, lz: 0.5, kn: 0.05 }), hang: pose({ ph: 0.95, pz: 0, tp: -0.12, hp: -0.8, lx: 0.16, ly: 0.52, lz: 0.12, gap: 0.16, kn: 0.1 }),
+  stick: pose({ ph: 0.76, pz: -0.18, tp: 0.6, hp: -0.25, lx: 0.12, ly: -0.24, lz: 0.32, rx: -0.2, ry: -0.42, rz: 0.4, gap: 0.19 }), ready: pose({ ph: 0.84, pz: -0.12, tp: 0.42, hp: -0.15, lx: 0.12, ly: -0.24, lz: 0.32, rx: -0.2, ry: -0.42, rz: 0.4, gap: 0.2 }),
+  keeper: pose({ ph: 0.62, pz: -0.2, tp: 0.62, hp: -0.4, lx: 0.2, ly: -0.26, lz: 0.36, rx: -0.24, ry: -0.42, rz: 0.34, gap: 0.24, kn: -0.25 }),
+  glide: pose({ ph: 0.86, pz: -0.12, tp: 0.36, lx: 0.3, ly: -0.36, lz: 0.28, py: -0.85, pz2: -0.55, gap: 0.12 }), poleA: pose({ ph: 0.92, pz: -0.05, tp: 0.26, lx: 0.27, ly: -0.05, lz: 0.5, py: -0.96, pz2: -0.25, gap: 0.12 }), poleB: pose({ ph: 0.76, pz: -0.18, tp: 0.72, lx: 0.34, ly: -0.42, lz: -0.24, py: -0.45, pz2: -0.9, gap: 0.12 }),
+  aim: pose({ ph: 0.96, pz: 0, tp: -0.03, hp: 0.1, hy: 0.1, lx: -0.04, ly: -0.06, lz: 0.5, rx: -0.1, ry: -0.08, rz: 0.24, gap: 0.2 }), lie: pose({ ph: 0.95, pz: 0, tp: -0.3, hp: -1.05, lx: 0.02, ly: 0.42, lz: 0.2, rx: -0.12, ry: 0.22, rz: 0.24, gap: 0.24, kn: 0.2 }),
+};
 const POSES = { ski: SKI, board: BOARD };
-const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
+const ZERO = V(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const t1 = V(), t2 = V(), t3 = V(), t4 = V();
 const M = new THREE.Matrix4(), E = new THREE.Euler();
 
@@ -137,10 +153,13 @@ export class Rider {
   pickPose(p, speed) {
     const S = POSES[this.style];
     if (p.driving) return FOOT.drive;
+    if (p.sport > 4) return [SPORT.steer, SPORT.duck, SPORT.shove, SPORT.hang][p.sport - 5]; // the crew of a bob
+    if (p.sport) return p.sport === 1 ? (p.keeper ? SPORT.keeper : speed > 1 ? SPORT.stick : SPORT.ready) : p.sport === 3 ? SPORT.aim : p.sport === 4 ? SPORT.lie : p.push ?? speed > 2.5 ? (Math.sin(this.phase * 0.95) > -0.1 ? SPORT.poleA : SPORT.poleB) : SPORT.glide;
     if (p.resting) return BOARD.rest;
     if (p.holding) return FOOT.hold;
     if (p.tow && p.mode === 'lift' && p.riding) return S.tow;
     if (p.mode === 'lift') return p.riding ? (p.onFoot ? FOOT : S).sit : (p.onFoot ? FOOT : S).idle;
+    if (p.mode === 'fly' || p.mode === 'fall') { const A = p.onFoot ? FOOT : S; return p.mode === 'fall' ? (p.tuck ? A.track : A.fall) : p.braking ? A.flare : p.tuck ? A.dive : A.fly; }
     if (p.onFoot) return p.footAir ? FOOT.jump : speed > 5 ? FOOT.run : speed > 0.4 ? FOOT.walk : FOOT.idle;
     if (p.airborne) {
       if (p.grab) return S.grab;
@@ -159,28 +178,29 @@ export class Rider {
   animate(dt, p, at, gravity) {
     const speed = p.mode === 'lift' ? 0 : p.speed;
     this.foot += ((p.onFoot ? 1 : 0) - this.foot) * (1 - Math.exp(-10 * dt));
-    this.onBack = p.onFoot;
+    this.onBack = p.onFoot; this.aloft = p.mode === 'fly' || p.mode === 'fall';
     if (p.onFoot && !p.footAir) this.gait += (dt * speed * Math.PI * 2) / (1.5 + 0.18 * speed);
     this.phase += dt * 6.5;
     const target = this.pickPose(p, speed), k = 1 - Math.exp(-(p.mode === 'air' ? 9 : 11) * dt);
     for (const key in this.pose) this.pose[key] += (target[key] - this.pose[key]) * k;
     const o = this.acting(dt, p);
 
-    const wantLean = p.grinding ? (p.balance || 0) * 0.6 : p.onFoot || p.mode === 'lift' ? 0 : p.airborne ? p.yawRate * 0.04 : clamp(Math.atan2(speed * p.yawRate, gravity), -0.95, 0.95);
+    this.sport = p.sport || 0; this.stroke = (this.stroke || 0) + (((this.sport === 1 || this.sport === 2) && !p.keeper && (p.push ?? speed > 2.5) ? 1 : 0) - (this.stroke || 0)) * (1 - Math.exp(-8 * dt)); this.prone = (this.prone || 0) + ((this.sport === 4 || this.sport === 8 ? 1 : 0) - (this.prone || 0)) * (1 - Math.exp(-7 * dt));
+    const wantLean = p.grinding ? (p.balance || 0) * 0.6 : p.onFoot || p.mode === 'lift' || p.mode === 'fly' || p.mode === 'fall' ? 0 : p.airborne ? p.yawRate * 0.04 : clamp(Math.atan2(speed * p.yawRate, gravity), -0.95, 0.95);
     this.lean += (wantLean - this.lean) * (1 - Math.exp(-10 * dt));
     this.fakie += ((p.fakie && !p.airborne && p.mode === 'ground' ? 1 : 0) - this.fakie) * (1 - Math.exp(-7 * dt));
     this.landDip *= Math.exp(-6 * dt);
 
     // Whole-body frame: snow tilt, heading, flip, lean.
-    const q = this.q.setFromUnitVectors(Y, p.up), r = new THREE.Quaternion();
+    this.ground = at.y; const q = this.q.setFromUnitVectors(Y, p.up), r = new THREE.Quaternion();
     const deep = p.mode === 'ground' ? Math.min(0.17, (p.snow?.sink || 0) * 0.55) : 0; this.under = (this.under || 0) + (deep - (this.under || 0)) * (1 - Math.exp(-7 * dt)); // legs in loose snow
     // A manual rides on the tails: tips up, more or less by balance.
     this.tips = (this.tips || 0) + ((p.manual ? 0.24 - (p.balance || 0) * 0.16 : 0) - (this.tips || 0)) * (1 - Math.exp(-12 * dt));
     this.reach = (this.reach || 0) + ((p.grab ? 1 : 0) - (this.reach || 0)) * (1 - Math.exp(-10 * dt));
     if (p.grab) this.grab = p.grab;
-    q.multiply(r.setFromAxisAngle(Y, p.yaw)).multiply(r.setFromAxisAngle(X, p.flip - this.tips));
+    q.multiply(r.setFromAxisAngle(Y, p.yaw)).multiply(r.setFromAxisAngle(X, p.flip - this.tips + 1.42 * this.prone));
     // Flips turn around the hips, not the feet.
-    this.origin.copy(at).addScaledVector(p.up, 0.8 - this.under).sub(t1.set(0, 0.8, 0).applyQuaternion(q)).addScaledVector(p.up, 0.7 * Math.sin(this.tips));
+    this.origin.copy(at).addScaledVector(p.up, 0.8 - this.under - 0.62 * this.prone).sub(t1.set(0, 0.8, 0).applyQuaternion(q)).addScaledVector(p.up, 0.7 * Math.sin(this.tips));
     q.multiply(r.setFromAxisAngle(Z, -this.lean));
 
     const J = this.joints, bob = speed > 3 && p.mode === 'ground' ? Math.sin(this.phase * 2.3) * Math.min(0.012, speed * 0.0005) : 0;
@@ -209,6 +229,9 @@ export class Rider {
       const f = this.toss < 0.4 ? Math.min(1, this.toss / 0.16) : 0, w = this.toss < 0.4 ? 1 - Math.max(0, (this.toss - 0.2) / 0.2) : this.wound;
       J.haR.lerp(t3.set(-0.34 + 0.24 * f, 0.2 - 0.22 * f * f, -0.24 + 0.72 * f).applyAxisAngle(Y, p.aimYaw ?? p.yaw).add(J.neck), w);
     }
+    if (this.sport === 1) { // the stick: one hand on top, the other a good way down, the blade on the ice or following a shot
+      const w = p.swing || 0, back = p.wind || 0; J.blade ??= V(); out(J.blade.set(-0.28 + 0.4 * w * w - 0.6 * back, 0.03 + 0.75 * w * (1 - w) * 2 + 0.3 * back, 1.05 + 0.15 * w - 1.15 * back)); J.haR.lerpVectors(J.haL, J.blade, 0.36);
+    }
     for (const s of ['L', 'R']) {
       const x = s === 'L' ? 1 : -1, hand = J['ha' + s], sh = J['sh' + s];
       const step = this.gait + (x > 0 ? 0 : Math.PI);
@@ -218,7 +241,8 @@ export class Rider {
       bend(sh, hand, UPPER, FORE, t4.set(x * 0.8, -0.5, -0.7).applyQuaternion(T), J['el' + s]);
       J['hip' + s].set(x * 0.1, -0.03, 0).applyQuaternion(B).add(J.pelvis);
       const ankle = J['an' + s];
-      if (this.style === 'ski') out(ankle.set(x * o.gap, 0.17 + this.footY(x), 0));
+      const beat = Math.sin(this.phase * 0.95 + (x > 0 ? 0 : Math.PI)) * this.stroke, off = this.off ??= { L: V(), R: V() }; off[s].set(x * 0.3 * Math.max(0, beat), 0.07 * Math.max(0, -beat), -0.26 * Math.max(0, beat)); // pushing off to the side, one leg after the other
+      if (this.style === 'ski') out(ankle.set(x * o.gap + off[s].x, 0.17 + this.footY(x) + off[s].y, off[s].z));
       else ankle.set(0, 0.17 + this.footY(x), x * o.gap).applyQuaternion(this.footQ).add(this.origin);
       if (this.foot > 0.01) {
         const sit = p.mode === 'lift' && p.riding ? 0.02 : 0;
@@ -300,17 +324,18 @@ export class Rider {
       const boot = P['bo' + s];
       boot.position.copy(J['an' + s]);
       if (limp || this.blend < 1) boot.quaternion.copy(P['sh' + s].quaternion);
-      else if (this.style === 'ski') boot.quaternion.copy(this.q).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -x * o.splay));
+      else if (this.style === 'ski') boot.quaternion.copy(this.q).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -x * (o.splay - 0.32 * (this.stroke || 0))));
       else boot.quaternion.copy(this.body).multiply(new THREE.Quaternion().setFromAxisAngle(Y, x * 0.2));
       if (this.style === 'ski') {
         P['po' + s].position.copy(J['ha' + s]);
-        P['po' + s].visible = !this.onBack && !this.stowed && !this.free;
+        P['po' + s].visible = !this.onBack && !this.stowed && !this.free && !this.aloft && (!this.sport || this.sport === 2); P['ski' + s].visible = !this.stowed && this.sport !== 1;
         if (limp) P['po' + s].quaternion.copy(P['fo' + s].quaternion);
         else basis(t2.set(-x * o.px, -o.py, -o.pz2).applyQuaternion(this.q), fwd, P['po' + s].quaternion);
         if (this.onBack && !limp) this.carry(P['ski' + s], x * 0.075, x * 0.05);
         else if (!limp) {
-          P['ski' + s].quaternion.copy(this.q).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -x * o.splay));
-          P['ski' + s].position.set(x * o.gap, this.footY(x), 0.08).applyQuaternion(this.q).add(this.origin);
+          const F = this.stroke > 0.01 ? this.off[s] : ZERO; P['ski' + s].quaternion.copy(this.q).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -x * (o.splay - 0.32 * (this.stroke || 0))));
+          P['ski' + s].position.set(x * o.gap + F.x, this.footY(x) + F.y, 0.08 + F.z).applyQuaternion(this.q).add(this.origin);
+          if (this.prone > 0.5) { const a = J['an' + s]; t3.copy(J['kn' + s]).sub(a); P['ski' + s].quaternion.setFromAxisAngle(Y, Math.atan2(t3.x, t3.z) + x * 0.7); P['ski' + s].position.set(a.x, this.ground + 0.05, a.z); }
         }
       }
     }
